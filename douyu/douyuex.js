@@ -4730,7 +4730,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 //   app.getView('fightPause').exitGame()/continueGame(): 死亡结束 / 暂停继续
 // 过关规则：撑满 M('fight').maxSecond 秒后刷最终 Boss，击杀 Boss -> completeFinalBossChallenge() 判胜。
 // 本脚本只做「自动操作」（走位 + 点界面），不伪造战报，避免服务端 battleOver 校验失败。
-// 页面左下角有「魔法骑士」悬浮按钮：开启后一关结束自动开下一关（免费次数用完自动停）。
+// 页面左下角有「魔法骑士」悬浮按钮：开启后一关结束自动开下一关（每局消耗 1 点体力，体力用完自动停）。
 (function () {
     var win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     if (!/act202608-game/.test(location.href)) return;
@@ -4739,7 +4739,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     var DEFAULT_CFG = {
         enabled: true,     // 总开关
         autoNext: false,   // 自动开下一关（由页面上的悬浮按钮控制，默认关）
-        allowPaid: true,   // 免费次数用完后允许扣骑士币继续连关
         autoSkill: true,   // 自动三选一
         godMode: true,     // 血量不掉（持续续游戏自带的无敌状态）
         damageBoost: 0.5,  // 基础伤害加成比例（0.5 = +50%），0 为关闭
@@ -5120,21 +5119,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     // ---- 自动开下一关（宿主 React 页的「开始游戏」按钮）----
     var lastStartAt = 0;
+    // 顶部体力显示「剩余/上限」，加载中为「--/30」时返回 null
+    function getStamina() {
+        var add = document.querySelector('button[aria-label="获取体力"]');
+        var el = add && add.parentElement && add.parentElement.querySelector('strong');
+        var m = el && /^(\d+)\s*\//.exec(el.textContent.trim());
+        return m ? Number(m[1]) : null;
+    }
     function autoStartNext() {
         if (!cfg.autoNext || inBattle()) return;
         if (Date.now() - lastStartAt < 8000) return;
         var btn = document.querySelector('button[data-type="game"]');
         if (!btn || btn.disabled) return;
-        var text = btn.textContent.trim();
-        var free = text === '免费';
-        // 付费局：按钮显示骑士币价格，点击即扣币开局（无确认弹窗）
-        if (!free) {
-            if (!cfg.allowPaid) return;
-            if (!/^\d+$/.test(text)) return;  // 非数字文案（加载中/异常）不点
-            log('自动开始下一关（扣 ' + text + ' 骑士币）');
-        } else {
-            log('自动开始下一关（免费）');
-        }
+        // 每局消耗 1 点体力；体力不足时点击会弹出「获取体力」（需送礼兑换），所以不点
+        var stamina = getStamina();
+        if (stamina === null || stamina < 1) return;
+        log('自动开始下一关（剩余体力 ' + stamina + '）');
         lastStartAt = Date.now();
         btn.click();
     }
@@ -5161,7 +5161,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if (!fab) return;
         var on = !!cfg.autoNext;
         fab.style.background = on ? 'rgba(30,120,60,.9)' : 'rgba(20,20,30,.82)';
-        var sub = on ? ('自动连关：开' + (cfg.allowPaid ? '（含付费）' : '')) : '自动连关：关';
+        var sub = on ? '自动连关：开' : '自动连关：关';
         fab.innerHTML = '<div style="font-weight:bold;">魔法骑士</div><div>' + sub + '</div>';
     }
 

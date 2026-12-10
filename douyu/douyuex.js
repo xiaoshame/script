@@ -4858,7 +4858,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }, 2000);
 })();
 
-// ============ 魔法骑士（act202608-game）自动过关 ============
+// ============ 魔法骑士（act202608-game）自动过关与领奖 ============
 // 玩法：Cocos3D 3.8.6「magic-brother」割草生存游戏，宿主是 React 页 /pages/vibe-lab-act202608-game/。
 // 关键运行时（Cocos 在 ccApp.init 里挂到 globalThis）：
 //   G(name) -> nameMgr 管理器   M(name) -> nameModel 数据模型   app.getView(name) -> 已存在的视图
@@ -5258,6 +5258,138 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         }
     }
 
+    // 宿主页面的任务和成就不依赖 Cocos；只通过官方按钮领取。
+    var rewardRun = null;
+    var rewardRetryAt = { task: 0, achievement: 0 };
+    var openModal = '.CommonModal:not(.is-hide) ';
+    var taskPanel = openModal + '[class*="Task-module_main-"]';
+    var achievementPage = '[class*="index-module_page-"]:has([class*="index-module_tabs-"] button[data-active="true"]):has(a[href*="/home"])';
+    var achievementSheet = openModal + '[class*="Light-module_sheet-"]';
+
+    function rewardControlReady(el, text) {
+        return !el.matches(':disabled, [aria-disabled="true"]') &&
+            !el.closest('[aria-hidden="true"], [inert], [hidden]') && el.getClientRects().length &&
+            (text === undefined || el.textContent.trim() === text);
+    }
+
+    function rewardControl(selector, text, root) {
+        return Array.from((root || document).querySelectorAll(selector)).find(function (el) {
+            return rewardControlReady(el, text);
+        });
+    }
+
+    function rewardClick(run, control, delay) {
+        control.click();
+        run.nextAt = Date.now() + delay;
+    }
+
+    function claimReward(run, selector, root, keyFor) {
+        var buttons = Array.from(root.querySelectorAll(selector)).filter(function (el) {
+            return rewardControlReady(el, '领取');
+        });
+        if (run.pending) {
+            if (buttons.some(function (el) { return keyFor(el) === run.pending.key; })) {
+                if (Date.now() < run.pending.until) return true;
+                log('领奖状态未更新，本轮跳过：', run.pending.key);
+            }
+            run.pending = null;
+        }
+        var button = buttons.find(function (el) { return !run.claims.has(keyFor(el)); });
+        if (!button) return false;
+        var key = keyFor(button);
+        run.claims.add(key);
+        run.pending = { key: key, until: Date.now() + 15000 };
+        rewardClick(run, button, 1500);
+        return true;
+    }
+
+    function claimTaskRewards(run) {
+        var result = rewardControl(openModal + '[class*="index-module_result-"] button', '收下');
+        if (result) {
+            run.pending = null;
+            rewardClick(run, result, 3000);
+            return true;
+        }
+        var panel = rewardControl(taskPanel);
+        if (!panel) return false;
+        var tab = rewardControl('button:not([data-active="true"])', '每日常驻任务', panel);
+        if (tab) {
+            rewardClick(run, tab, 3000);
+            return true;
+        }
+        if (claimReward(run, '[data-receivable="true"][data-id] button, .swiper-slide[data-id] button', panel,
+            function (button) { return button.closest('[data-id]').getAttribute('data-id'); })) return true;
+        var close = rewardControl('button[data-type="close"]', '关闭', panel);
+        if (!close) return false;
+        rewardClick(run, close, 1500);
+        run.finished = true;
+        return true;
+    }
+
+    function claimAchievementRewards(run) {
+        var page = rewardControl(achievementPage);
+        if (!page) return false;
+        var sheet = rewardControl(achievementSheet);
+        if (sheet) {
+            if (claimReward(run, 'button[data-active="true"]', sheet, function (button) {
+                return run.card + ':' + button.parentElement.textContent.trim();
+            })) return true;
+            var close = rewardControl('.CommonModal-close', undefined, sheet);
+            if (!close) return false;
+            rewardClick(run, close, 1500);
+            return true;
+        }
+        var card = Array.from(page.querySelectorAll('button[data-key][data-lighted="true"]:not([data-received="true"]):enabled')).find(function (el) {
+            return rewardControlReady(el) && !run.cards.has(el.getAttribute('data-key'));
+        });
+        if (card) {
+            run.card = card.getAttribute('data-key');
+            run.cards.add(run.card);
+            rewardClick(run, card, 1500);
+            return true;
+        }
+        var permanent = rewardControl('button:not([data-active="true"])', '永久成就', page);
+        if (permanent) {
+            rewardClick(run, permanent, 3000);
+            return true;
+        }
+        var back = rewardControl('a[href*="/home"]', '返回', page);
+        if (!back) return false;
+        rewardClick(run, back, 1500);
+        run.finished = true;
+        return true;
+    }
+
+    function autoClaimRewards() {
+        var path = location.pathname;
+        var atHome = /^\/pages\/vibe-lab-act202608-game(?:\/(?:home\/?)?)?$/.test(path);
+        var atAchievement = /^\/pages\/vibe-lab-act202608-game\/achievement\/?$/.test(path);
+        var now = Date.now();
+        if (rewardRun) {
+            var run = rewardRun;
+            if (now < run.nextAt) return true;
+            if (!run.finished && (run.kind === 'task' ? atHome : atAchievement) &&
+                (run.kind === 'task' ? claimTaskRewards(run) : claimAchievementRewards(run))) return true;
+            if (!run.finished && now < run.openUntil && (atHome || atAchievement)) return true;
+            rewardRun = null;
+            rewardRetryAt[run.kind] = now + 60000;
+            if (!run.finished) log('自动领奖中止：未找到' + (run.kind === 'task' ? '任务面板' : '成就墙'));
+        }
+        if (!atHome || rewardControl('.CommonModal:not(.is-hide)')) return false;
+        if (!rewardControl('button[data-type="game"]')) return false;
+        var kinds = ['task', 'achievement'];
+        for (var i = 0; i < kinds.length; i++) {
+            var kind = kinds[i];
+            if (now < rewardRetryAt[kind]) continue;
+            var entry = rewardControl('[data-type="' + kind + '"][data-dot="true"]');
+            if (!entry) continue;
+            rewardRun = { kind: kind, claims: new Set(), cards: new Set(), openUntil: now + 15000 };
+            rewardClick(rewardRun, entry, 4500);
+            return true;
+        }
+        return false;
+    }
+
     // ---- 自动开下一关（宿主 React 页的「开始游戏」按钮）----
     var lastStartAt = 0;
     // 顶部体力显示「剩余/上限」，加载中为「--/30」时返回 null
@@ -5270,8 +5402,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     function autoStartNext() {
         if (!cfg.autoNext || inBattle()) return;
         if (Date.now() - lastStartAt < 8000) return;
-        var btn = document.querySelector('button[data-type="game"]');
-        if (!btn || btn.disabled) return;
+        var btn = rewardControl('button[data-type="game"]');
+        if (!btn) return;
         // 每局消耗 1 点体力；体力不足时点击会弹出「获取体力」（需送礼兑换），所以不点
         var stamina = getStamina();
         if (stamina === null || stamina < 1) return;
@@ -5339,10 +5471,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         } catch (e) { log('UI 循环异常', e); }
     }
 
-    // 自动开局只依赖宿主 DOM 与 cfg.autoNext（悬浮按钮），独立于总开关与游戏运行时
+    // 先领取首页奖励，再按悬浮按钮的设置自动开局。
     var startTimer = null;
     function startTick() {
-        try { autoStartNext(); } catch (e) { }
+        try {
+            if (!autoClaimRewards() && !rewardControl('.CommonModal:not(.is-hide)')) autoStartNext();
+        } catch (e) { log('首页自动操作失败', e); }
     }
 
     function start() {

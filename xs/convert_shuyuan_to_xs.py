@@ -12,11 +12,22 @@ import json
 import re
 import sys
 from urllib.parse import urljoin
+from urllib.request import Request, urlopen
+
+try:
+    from xbstools import json2xbs
+except ImportError:
+    from .xbstools import json2xbs
 
 try:
     from lxml import etree
 except ImportError:
     etree = None
+
+DEFAULT_SOURCE_URL = (
+    "https://shuyuan-api.yiove.com/import/book-source-collection/"
+    "452b0928-417c-46c0-96db-d8c08a7cfb03"
+)
 
 
 # ---------------------------------------------------------------- 规则解析
@@ -167,6 +178,8 @@ def token_to_xpath(token):
         return f'//*[@id="{name}"]', pred
     if token.startswith("tag."):
         name, pred = split_index(token[4:])
+        if name != "*" and not re.match(r"^[A-Za-z_][\w-]*$", name):
+            raise Unsupported(f"无法识别的标签选择器 {token!r}")
         return f"//{name}", pred
     if token.startswith("text."):
         return f'//*[contains(text(), "{token[5:]}")]', ""
@@ -180,10 +193,10 @@ def token_to_xpath(token):
             node = f"//*{class_predicate(name[1:].split('.'))}"
         elif name.startswith("#"):
             node = f'//*[@id="{name[1:]}"]'
-        elif not name:
+        elif not name or name == "*":
             node = "//*"
         else:
-            m = re.match(r"^([\w-]+)([.#].+)?$", name)
+            m = re.match(r"^([A-Za-z_][\w-]*)([.#].+)?$", name)
             if not m:
                 raise Unsupported(f"无法识别的选择器片段 {name!r}")
             tag, rest = m.group(1), m.group(2)
@@ -210,18 +223,28 @@ def rule_to_xpath(rule, item_tag="*"):
     if not base:
         return ""
 
-    # legado 本身也支持 XPath / JSONPath，这类规则直接透传
-    if base.startswith("@XPath:"):
-        return base[7:]
-    if base.startswith(("//", "/html", "$.")) and not LEGADO_HINT.search(base):
-        return base
-    if base.startswith("@CSS:"):
-        base = base[5:]
-
     if "@js:" in base or "<js>" in base or "{{" in base:
         raise Unsupported("规则内含 JS 表达式")
     if "@get:" in base or "@put:" in base:
         raise Unsupported("规则使用 @put/@get 变量")
+
+    # legado 本身也支持 XPath / JSONPath，这类规则直接透传
+    if base.startswith("$.") and not LEGADO_HINT.search(base):
+        return base
+    if base.startswith("@XPath:") or (
+        base.startswith(("//", "/html")) and not LEGADO_HINT.search(base)
+    ):
+        xp = base[7:].strip() if base.startswith("@XPath:") else base
+        if xp.endswith("/html()"):
+            xp = xp[:-7]
+        if etree is not None:
+            try:
+                etree.XPath(xp)
+            except etree.XPathSyntaxError as e:
+                raise Unsupported(f"原书源 XPath 语法错误({e})")
+        return xp
+    if base.lower().startswith("@css:"):
+        base = base[5:]
 
     tokens = [t for t in split_top(base, "@") if t.strip()]
     xpath, suffix = "", ""
@@ -275,6 +298,12 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*"):
     try:
         if variables:
             rule = expand_get(rule, variables)
+        if "@js:" in rule or "<js>" in rule or "{{" in rule:
+            raise Unsupported("规则内含 JS 表达式")
+        stripped = rule.strip()
+        if len(stripped) > 1 and stripped.startswith("-") and not stripped.startswith("--"):
+            issues.append(f"{where}: 原规则带倒序前缀 '-'，已剥离，香色需人工确认是否需要倒序 -> {rule}")
+            rule = stripped[1:]
         # legado 的 || 是多选一、&& 是结果合并，香色的 || 已被 @js 管道占用，
         # 两者统一降级成 XPath 并集，语义近似(并集 vs 优先)
         branches = []
@@ -302,8 +331,8 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*"):
         xpaths = [x for x, _ in ok]
         if len(xpaths) > 1:
             issues.append(f"{where}: 多分支规则降级处理，需人工确认 -> {rule}")
-            # 带 /text() 或 /@attr 后缀时并集写法容易出错，退化成只取首个分支
-            if any("/@" in x or "/text()" in x for x in xpaths):
+            # 带 /text()、/@attr 后缀或含 JSONPath($) 时并集写法非法，退化成只取首个分支
+            if any("/@" in x or "/text()" in x or x.startswith("$") for x in xpaths):
                 xpath = xpaths[0]
             else:
                 xpath = " | ".join(xpaths)
@@ -625,18 +654,46 @@ def validate(result, issues):
     return bad
 
 
+def load_sources(source):
+    """从远端 URL 下载或读取本地书源 JSON。"""
+    if source.startswith(("http://", "https://")):
+        req = Request(source, headers={"User-Agent": "Mozilla/5.0"})
+        with urlopen(req, timeout=60) as resp:
+            raw = resp.read().decode("utf-8-sig")
+        sources = json.loads(raw)
+    else:
+        with open(source, encoding="utf-8-sig") as f:
+            sources = json.load(f)
+    return [sources] if isinstance(sources, dict) else sources
+
+
+def save_xbs(result, output_path):
+    """将香色书源 JSON 加密并写入 .xbs 文件。"""
+    payload = json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
+    encrypted, error = json2xbs(payload)
+    if error:
+        raise RuntimeError(f"加密 XBS 失败: {error}")
+    with open(output_path, "wb") as f:
+        f.write(encrypted)
+
+
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(description="阅读(legado)书源 -> 香色书源")
-    parser.add_argument("input", nargs="?", default="shuyuan.json")
-    parser.add_argument("-o", "--output", default="shuyuan_converted_xs.json")
+    parser.add_argument(
+        "input", nargs="?", default=DEFAULT_SOURCE_URL, help="远端书源 URL 或本地 JSON 路径"
+    )
+    parser.add_argument(
+        "-o", "--output", default="shuyuan_converted_xs.xbs", help="输出的 .xbs 文件路径"
+    )
     parser.add_argument("--report", help="把待人工处理清单写入该文件")
     parser.add_argument("--only", help="只输出指定书源，多个用逗号分隔")
     args = parser.parse_args()
 
-    with open(args.input, encoding="utf-8") as f:
-        sources = json.load(f)
-    if isinstance(sources, dict):
-        sources = [sources]
+    sources = load_sources(args.input)
 
     if args.only:
         wanted = [n.strip() for n in args.only.split(",")]
@@ -657,9 +714,7 @@ def main():
         result[name] = converted
 
     bad = validate(result, issues)
-
-    with open(args.output, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
+    save_xbs(result, args.output)
 
     print(f"已转换 {len(result)} 个书源 -> {args.output}")
     print(f"XPath 语法错误 {bad} 条，待人工处理 {len(issues)} 项")

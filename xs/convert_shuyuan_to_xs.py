@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """阅读(legado) 书源 -> 香色(xiangse) 书源 转换器。
 
-仅导出转换和 XPath 校验均无提示的书源，使用 --report 保存跳过原因。
+默认仅导出转换和 XPath 校验均无提示的书源。
+--allow-missing-metadata 可舍弃无法转换的非必需元数据，--report 记录跳过和舍弃原因。
 
 字段契约取自 xs1.json / xs2.json 实测：
   - POST 用 {"POST":true, "httpParams":{...}}，GET 的 httpParams 作 query 参数
-  - "||" 是 "选择器||@js:后处理" 的管道符，不能用来表达 legado 的多选一
+  - 简单的 legado HTML "||" 转为带条件的 XPath，保留首个非空分支
   - 支持列表倒序、JSON 多字段插值、单选择器插值和受限的 result 表达式，不执行输入脚本
   - 静态 getString/getElements 转选择器，单参数编码与时间格式化转香色 JS
   - requestInfo 里 result 是上一步的 detailUrl 字符串，拿不到 HTML
@@ -77,14 +78,24 @@ def expand_get(rule, variables):
 
 
 def split_top(rule, sep):
-    """按分隔符拆分，跳过 {} 内部的分隔符。"""
-    parts, depth, i, start = [], 0, 0, 0
+    """按分隔符拆分，跳过模板、选择器谓词和函数参数内部。"""
+    parts, stack, quote, i, start = [], [], "", 0, 0
+    pairs = {"{": "}", "[": "]", "(": ")"}
     while i < len(rule):
-        if rule[i] == "{":
-            depth += 1
-        elif rule[i] == "}":
-            depth -= 1
-        elif depth == 0 and rule.startswith(sep, i):
+        char = rule[i]
+        if quote:
+            if char == "\\":
+                i += 2
+                continue
+            if char == quote:
+                quote = ""
+        elif stack and char in "\"'":
+            quote = char
+        elif char in pairs:
+            stack.append(pairs[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+        elif not stack and rule.startswith(sep, i):
             parts.append(rule[start:i])
             i += len(sep)
             start = i
@@ -132,7 +143,7 @@ def index_predicate(idx_list, exclude):
 
 def split_index(token):
     """从 'li!0:1' / 'p.1:2' / 'span.0' / 'a[-1]' 拆出 (名称, 索引谓词)。"""
-    m = re.match(r"^(.*?)!(-?\d+(?::-?\d+)*)$", token)
+    m = re.match(r"^(.*?)\.?!(-?\d+(?::-?\d+)*)$", token)
     if m:
         return m.group(1), index_predicate(m.group(2).split(":"), exclude=True)
     m = re.match(r"^(.*?)\[(-?\d+)\]$", token)
@@ -230,7 +241,7 @@ def token_to_xpath(token):
     return path, pred
 
 
-def rule_to_xpath(rule, item_tag="*"):
+def rule_to_xpath(rule, item_tag="*", root=""):
     """把单条(不含 || &&)的 legado 规则转成 XPath。
 
     item_tag 是列表项的标签名，用于 chapterName:"text" 这种只有取值、没有选择器的规则。
@@ -251,8 +262,12 @@ def rule_to_xpath(rule, item_tag="*"):
         if not base.startswith(("$.", "$[")):
             raise Unsupported("无法识别的 JSONPath")
     if base.startswith(("$.", "$[")) and not LEGADO_HINT.search(base):
+        if root:
+            raise Unsupported("解析根节点内的 JSONPath")
         return base
     if base.lower().startswith("@xpath:") or base.startswith(("//", "/html")):
+        if root:
+            raise Unsupported("解析根节点内的原生 XPath")
         xp = base[7:].strip() if base.startswith("@") else base
         if xp.endswith("/html()"):
             xp = xp[:-7]
@@ -266,7 +281,7 @@ def rule_to_xpath(rule, item_tag="*"):
         base = base[5:]
 
     tokens = [t for t in split_top(base, "@") if t.strip()]
-    xpath, suffix = "", ""
+    xpath, suffix = root, ""
     for i, token in enumerate(tokens):
         low = token.strip().lower()
         if low in VALUE_TOKENS:
@@ -284,7 +299,30 @@ def rule_to_xpath(rule, item_tag="*"):
         xpath += node
         if pred:
             xpath = f"({xpath}){pred}"
+    if not xpath and item_tag is None:
+        raise Unsupported("多分支列表下的字段缺少显式选择器")
     return (xpath or f"//{item_tag}") + suffix
+
+
+def fallback_xpath(branches, item_tag, root, is_list):
+    """选择首个非空 HTML 分支；不能用裸并集，因为它会同时返回多个分支。"""
+    paths = []
+    for branch in branches:
+        rule = branch.strip()
+        if rule.startswith(("/", "$.", "$[")) or rule.lower().startswith(("@xpath:", "@json:")):
+            raise Unsupported("多分支仅支持静态 HTML 选择器")
+        path = rule_to_xpath(rule, item_tag, root)
+        token = rule.rsplit("@", 1)[-1].strip().lower()
+        if not is_list and token not in {"html", "all"}:
+            if token == "text" or path.endswith("/text()") or re.search(r"/@[\w-]+$", path):
+                path = f"({path})[normalize-space(.)]"
+            else:
+                raise Unsupported("无法判断多分支字段的取值方式")
+        paths.append(path)
+    return " | ".join(
+        [paths[0]] + [f"({path})[not({' | '.join(paths[:index])})]"
+                      for index, path in enumerate(paths[1:], 1)]
+    )
 
 
 def regex_steps_to_js(steps, previous=""):
@@ -328,7 +366,10 @@ def has_title_pattern(rule):
 
 def infer_item_tag(list_xpath):
     """从 list 的 XPath 末段推断列表项标签名。"""
-    tags = re.findall(r"//([\w-]+|\*)", (list_xpath or "").partition("||")[0])
+    selector = (list_xpath or "").partition("||@js:")[0]
+    if " | " in selector:
+        return None
+    tags = re.findall(r"//([\w-]+|\*)", selector)
     return tags[-1] if tags else "*"
 
 
@@ -471,7 +512,7 @@ def split_js_rule(rule, is_list=False):
     return rule, ""
 
 
-def convert_rule(rule, issues, where, variables=None, item_tag="*"):
+def convert_rule(rule, issues, where, variables=None, item_tag="*", root=""):
     """legado 规则 -> 香色规则字符串，失败时记录到 issues 并返回 ''。"""
     if not rule or not str(rule).strip():
         return ""
@@ -481,12 +522,14 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*"):
             rule = expand_get(rule, variables)
         stripped = rule.strip()
         reverse = len(stripped) > 1 and stripped.startswith("-") and not stripped.startswith("--")
-        is_list = where.endswith((".chapterList", ".bookList"))
+        is_list = where.endswith((".chapterList", ".bookList", ".init"))
         if (where.endswith(".ruleContent.content") and has_title_pattern(stripped)
                 and "@js:" not in stripped and "<js>" not in stripped):
             rule, expr = stripped, ""
         elif (not is_list and stripped.count("{{") > 1 and "##" not in stripped
               and "@js:" not in stripped and "<js>" not in stripped):
+            if root:
+                raise Unsupported("解析根节点内的动态模板")
             return json_template(stripped)
         else:
             rule, expr = split_js_rule(stripped[1:] if reverse else stripped, is_list)
@@ -495,43 +538,19 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*"):
                 raise Unsupported("不支持的倒序规则")
             expr = "result.reverse()"
         if expr and not rule:
+            if root:
+                raise Unsupported("解析根节点内的独立 JS")
             return f"@js:\nreturn {expr};"
-        # legado 的 || 是多选一、&& 是结果合并，香色的 || 已被 @js 管道占用，
-        # 两者统一降级成 XPath 并集，语义近似(并集 vs 优先)
-        branches = []
-        for alt in split_top(rule, "||"):
-            branches.extend(split_top(alt, "&&"))
-        branches = [b for b in branches if b.strip()]
-
-        # 多分支是 legado 的容错写法，逐个尝试，坏分支跳过即可
-        ok, failures = [], []
-        for branch in branches:
-            try:
-                converted = rule_to_xpath(branch, item_tag)
-            except Unsupported as e:
-                failures.append(f"{branch} ({e})")
-                continue
-            if converted:
-                ok.append((converted, branch))
-        if not ok:
-            if failures:
-                issues.append(f"{where}: 需人工改写 -> {'; '.join(failures)}")
-            return ""
-        if failures:
-            issues.append(f"{where}: 部分分支无法转换已丢弃 -> {'; '.join(failures)}")
-
-        xpaths = [x for x, _ in ok]
-        if len(xpaths) > 1:
-            issues.append(f"{where}: 多分支规则降级处理，需人工确认 -> {rule}")
-            # 带 /text()、/@attr 后缀或含 JSONPath($) 时并集写法非法，退化成只取首个分支
-            if any("/@" in x or "/text()" in x or x.startswith("$") for x in xpaths):
-                xpath = xpaths[0]
-            else:
-                xpath = " | ".join(xpaths)
+        base, steps = parse_regex_suffix(rule)
+        if len(split_top(base, "&&")) > 1 or len(split_top(base, "%%")) > 1:
+            raise Unsupported("不支持按分支顺序合并或交替结果（&& / %%）")
+        branches = [branch for branch in split_top(base, "||") if branch.strip()]
+        if len(branches) > 1:
+            xpath = fallback_xpath(branches, item_tag, root, is_list)
         else:
-            xpath = xpaths[0]
-
-        _, steps = parse_regex_suffix(ok[0][1])
+            xpath = rule_to_xpath(branches[0], item_tag, root) if branches else ""
+        if not xpath:
+            raise Unsupported("缺少静态选择器")
         if steps:
             if expr:
                 raise Unsupported("正则清洗与 JS 后处理组合")
@@ -708,7 +727,10 @@ def build_action(action_id, host, headers, fields):
     return action
 
 
-def convert_source(src, issues):
+OPTIONAL_METADATA = {"author", "coverUrl", "intro", "kind", "wordCount", "lastChapter", "updateTime"}
+
+
+def convert_source(src, issues, *, metadata_warnings=None):
     name = (src.get("bookSourceName") or "").strip()
     host = (src.get("bookSourceUrl") or "").rstrip("/")
     where = name or host
@@ -726,16 +748,25 @@ def convert_source(src, issues):
     rt = src.get("ruleToc") or {}
     rc = src.get("ruleContent") or {}
 
-    init = rb.get("init") or ""
+    init = (rb.get("init") or "").strip()
     variables = parse_put_vars(init)
+    detail_root = ""
     if "@put:" in init and not variables:
         issues.append(f"{where}: ruleBookInfo.init 的 @put 解析失败，bookDetail 字段需人工改写 -> {init}")
     elif init and not variables:
-        issues.append(f"{where}: ruleBookInfo.init 限定了解析根节点，香色无对应字段已忽略 -> {init}")
+        # init 取第一个匹配节点作为详情字段的解析根。
+        if re.fullmatch(r"(?:tag\.|id\.|class\.)[\w-]+", init):
+            detail_root = f"({rule_to_xpath(init)})[1]"
+        else:
+            issues.append(f"{where}: ruleBookInfo.init 不是可限定作用域的静态根节点 -> {init}")
 
     def cv(rule, field, use_vars=False, item_tag="*"):
+        field_issues = issues
+        if metadata_warnings is not None and field.rsplit(".", 1)[-1] in OPTIONAL_METADATA:
+            field_issues = metadata_warnings
         return convert_rule(
-            rule, issues, f"{where}.{field}", variables if use_vars else None, item_tag
+            rule, field_issues, f"{where}.{field}", variables if use_vars else None, item_tag,
+            detail_root if use_vars else "",
         )
 
     url, method, params = parse_search_url(src.get("searchUrl", ""))
@@ -792,11 +823,9 @@ def convert_source(src, issues):
         chapter_list["nextPageUrl"] = next_toc
         chapter_list["moreKeys"] = {"maxPage": 200}
     if rb.get("tocUrl"):
-        # 香色 chapterList.requestInfo 拿到的 result 是 detailUrl 字符串而非 HTML，
-        # 无法执行 legado 那种"从详情页里提取目录地址"的规则
         issues.append(
-            f"{where}: ruleBookInfo.tocUrl 需从详情页 HTML 提取，香色无法表达；"
-            f"请人工在 chapterList.requestInfo 里用字符串规则推导 -> {rb['tocUrl']}"
+            f"{where}: ruleBookInfo.tocUrl 需要详情页 HTML，未自动转换；"
+            f"如目录地址能由详情地址推导，可人工配置 chapterList.requestInfo -> {rb['tocUrl']}"
         )
 
     next_content = cv(rc.get("nextContentUrl"), "ruleContent.nextContentUrl")
@@ -908,7 +937,7 @@ def validate(result, issues):
                 for field, value in group.items():
                     if field in SKIP_VALIDATE or not isinstance(value, str):
                         continue
-                    xpath = value.split("||")[0].strip()
+                    xpath = value.partition("||@js:")[0].strip()
                     if not xpath or xpath.startswith(("@js:", "$")):
                         continue
                     try:
@@ -954,7 +983,11 @@ def main():
     parser.add_argument(
         "-o", "--output", default="shuyuan_converted_xs.xbs", help="输出的 .xbs 文件路径"
     )
-    parser.add_argument("--report", help="把跳过书源的原因写入该文件")
+    parser.add_argument("--report", help="把跳过书源和舍弃元数据字段的原因写入该文件")
+    parser.add_argument(
+        "--allow-missing-metadata", action="store_true",
+        help="不因非必需元数据规则无法转换而跳过书源；目录、正文等仍必须通过校验",
+    )
     parser.add_argument("--only", help="只输出指定书源，多个用逗号分隔")
     args = parser.parse_args()
 
@@ -973,11 +1006,12 @@ def main():
     if etree is None:
         parser.error("未安装 lxml，无法校验 XPath，未导出书源")
 
-    issues, result = [], {}
+    issues, result, warnings = [], {}, []
     skipped = bad = 0
     for src in sources:
         source_issues = []
-        name, converted = convert_source(src, source_issues)
+        metadata_warnings = [] if args.allow_missing_metadata else None
+        name, converted = convert_source(src, source_issues, metadata_warnings=metadata_warnings)
         if not name:
             source_issues.append(f"跳过无 bookSourceName 的书源: {src.get('bookSourceUrl')}")
         else:
@@ -985,8 +1019,10 @@ def main():
         if source_issues:
             skipped += 1
             issues.extend(source_issues)
+            issues.extend(metadata_warnings or [])
             continue
         result[name] = converted
+        warnings.extend(metadata_warnings or [])
 
     if result:
         save_xbs(result, args.output)
@@ -994,12 +1030,15 @@ def main():
     else:
         print("没有符合条件的书源，未写入输出文件", file=sys.stderr)
     print(f"跳过 {skipped} 个书源，共 {len(issues)} 项问题，其中 XPath 语法错误 {bad} 条")
+    if warnings:
+        print(f"已导出书源中舍弃 {len(warnings)} 个非必需元数据字段")
+    report = issues + [f"舍弃非必需元数据: {warning}" for warning in warnings]
     if args.report:
         with open(args.report, "w", encoding="utf-8") as f:
-            f.write("\n".join(issues))
+            f.write("\n".join(report))
         print(f"清单已写入 {args.report}")
     else:
-        for item in issues:
+        for item in report:
             print("  -", item)
     return 0 if result else 1
 

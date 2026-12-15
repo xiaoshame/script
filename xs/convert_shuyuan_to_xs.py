@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
 """阅读(legado) 书源 -> 香色(xiangse) 书源 转换器。
 
+仅导出转换和 XPath 校验均无提示的书源，使用 --report 保存跳过原因。
+
 字段契约取自 xs1.json / xs2.json 实测：
   - POST 用 {"POST":true, "httpParams":{...}}，GET 的 httpParams 作 query 参数
   - "||" 是 "选择器||@js:后处理" 的管道符，不能用来表达 legado 的多选一
+  - 支持列表倒序、JSON 多字段插值、单选择器插值和受限的 result 表达式，不执行输入脚本
+  - 静态 getString/getElements 转选择器，单参数编码与时间格式化转香色 JS
   - requestInfo 里 result 是上一步的 detailUrl 字符串，拿不到 HTML
   - 字段 XPath 一律以 // 开头，textNodes 对应 /text()
 """
@@ -48,7 +52,7 @@ class Unsupported(Exception):
     """规则用到了香色无法表达的 legado 特性。"""
 
 
-# 带这些片段的规则是 legado 自有语法，不能当 XPath/JSONPath 透传
+# 带这些片段的规则混用了 legado 自有语法，不能当 JSONPath 透传
 LEGADO_HINT = re.compile(
     r"@(tag|class|id|text)\.|@(text|html|textNodes|ownText|href|src|content)\b", re.I
 )
@@ -141,22 +145,28 @@ def split_index(token):
 
 
 def attr_selector(token):
-    """[property="og:image"] / [property~=a|b] / [property$=name] -> XPath。"""
+    """meta[property="og:image"] / [property~=a|b] / [property$=name] -> XPath。"""
     token = token.replace("～", "~")  # 书源里常混入全角波浪号
-    m = re.match(r'^\[([\w:.-]+)\s*([~$^*]?=)\s*"?([^"\]]*)"?\]$', token)
+    m = re.fullmatch(
+        r"""([A-Za-z_][\w-]*|\*)?\[([A-Za-z_][\w.-]*)(?:\s*([~$^*]?=)\s*(["']?)([^"'\]]*)\4)?\]""",
+        token,
+    )
     if not m:
         return None
-    attr, op, val = m.groups()
+    tag, attr, op, _, val = m.groups()
+    node = f"//{tag or '*'}"
+    if not op:
+        return f"{node}[@{attr}]"
     if op == "=":
-        return f'//*[@{attr}="{val}"]'
+        return f'{node}[@{attr}="{val}"]'
     if op == "~=":
         conds = " or ".join(f'contains(@{attr}, "{v}")' for v in val.split("|"))
-        return f"//*[{conds}]"
+        return f"{node}[{conds}]"
     if op == "$=":
-        return f'//*[substring(@{attr}, string-length(@{attr}) - {len(val) - 1}) = "{val}"]'
+        return f'{node}[substring(@{attr}, string-length(@{attr}) - {len(val) - 1}) = "{val}"]'
     if op == "^=":
-        return f'//*[starts-with(@{attr}, "{val}")]'
-    return f'//*[contains(@{attr}, "{val}")]'
+        return f'{node}[starts-with(@{attr}, "{val}")]'
+    return f'{node}[contains(@{attr}, "{val}")]'
 
 
 def token_to_xpath(token):
@@ -184,12 +194,19 @@ def token_to_xpath(token):
     if token.startswith("text."):
         return f'//*[contains(text(), "{token[5:]}")]', ""
 
-    # 其余按 CSS 选择器处理，空格是后代组合子
-    parts = token.split()
+    # CSS 中空格匹配后代，> 只匹配直接子节点。
+    parts = re.sub(r"\s*>\s*", " > ", token).split()
     path, pred = "", ""
     for i, part in enumerate(parts):
+        if part == ">":
+            if not i or i == len(parts) - 1 or parts[i - 1] == ">":
+                raise Unsupported(f"无效的子节点选择器 {token!r}")
+            continue
         name, p = split_index(part)
-        if name.startswith("."):
+        attr_xp = attr_selector(name)
+        if attr_xp:
+            node = attr_xp
+        elif name.startswith("."):
             node = f"//*{class_predicate(name[1:].split('.'))}"
         elif name.startswith("#"):
             node = f'//*[@id="{name[1:]}"]'
@@ -205,7 +222,7 @@ def token_to_xpath(token):
                 node += class_predicate(rest[1:].split("."))
             elif rest:
                 node += f'[@id="{rest[1:]}"]'
-        path += node
+        path += node[1:] if i and parts[i - 1] == ">" else node
         if i == len(parts) - 1:
             pred = p
         elif p:
@@ -229,12 +246,14 @@ def rule_to_xpath(rule, item_tag="*"):
         raise Unsupported("规则使用 @put/@get 变量")
 
     # legado 本身也支持 XPath / JSONPath，这类规则直接透传
-    if base.startswith("$.") and not LEGADO_HINT.search(base):
+    if base.lower().startswith("@json:"):
+        base = base[6:].strip()
+        if not base.startswith(("$.", "$[")):
+            raise Unsupported("无法识别的 JSONPath")
+    if base.startswith(("$.", "$[")) and not LEGADO_HINT.search(base):
         return base
-    if base.startswith("@XPath:") or (
-        base.startswith(("//", "/html")) and not LEGADO_HINT.search(base)
-    ):
-        xp = base[7:].strip() if base.startswith("@XPath:") else base
+    if base.lower().startswith("@xpath:") or base.startswith(("//", "/html")):
+        xp = base[7:].strip() if base.startswith("@") else base
         if xp.endswith("/html()"):
             xp = xp[:-7]
         if etree is not None:
@@ -268,15 +287,28 @@ def rule_to_xpath(rule, item_tag="*"):
     return (xpath or f"//{item_tag}") + suffix
 
 
-def regex_steps_to_js(steps):
+def regex_steps_to_js(steps, previous=""):
     """legado 的 ##正则 是顺序执行的多次替换，逐条生成 replace。"""
     lines = []
+    if any("{{chapter.title}}" in pattern for pattern, _ in steps):
+        lines.append(
+            r"  const title = params.queryInfo.title ? String(params.queryInfo.title)"
+            r".replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '(?!)';"
+        )
     for pattern, repl in steps:
-        safe = pattern.replace("/", r"\/")  # JS 正则字面量里的 / 必须转义
-        lines.append(f'  result = result.replace(/{safe}/g, "{repl}");')
+        pattern_js = " + title + ".join(
+            json.dumps(part, ensure_ascii=False) for part in pattern.split("{{chapter.title}}")
+        )
+        regex = f'new RegExp({pattern_js}, "g")'
+        lines.append(f"  result = result.replace({regex}, {json.dumps(repl, ensure_ascii=False)});")
     body = "\n".join(lines)
+    selector, marker, script = previous.partition("@js:")
+    if marker:
+        prefix = f"{selector}@js:\nresult = (function(result) {{\n{script}\n}})(result);\n"
+    else:
+        prefix = f"{selector}||@js:\n" if selector else "@js:\n"
     return (
-        "@js:\n"
+        f"{prefix}"
         "if (typeof result === 'string') {\n"
         f"{body}\n"
         "}\n"
@@ -284,10 +316,159 @@ def regex_steps_to_js(steps):
     )
 
 
+def has_title_pattern(rule):
+    _, steps = parse_regex_suffix(rule)
+    return (
+        any("{{chapter.title}}" in pattern for pattern, _ in steps)
+        and all("{{" not in repl for _, repl in steps)
+        and "{{" not in rule.replace("{{chapter.title}}", "")
+        and "{{" not in rule.partition("##")[0]
+    )
+
+
 def infer_item_tag(list_xpath):
     """从 list 的 XPath 末段推断列表项标签名。"""
-    tags = re.findall(r"//([\w-]+|\*)", list_xpath or "")
+    tags = re.findall(r"//([\w-]+|\*)", (list_xpath or "").partition("||")[0])
     return tags[-1] if tags else "*"
+
+
+JS_STRING = r"""(?:"(?:[^"\\\r\n]|\\["'\\/bfnrt])*"|'(?:[^'\\\r\n]|\\["'\\/bfnrt])*')"""
+JS_REGEX = r"/(?!\*)(?:[^/\\\r\n\u2028\u2029]|\\[^\r\n\u2028\u2029])+/g?i?m?"
+JS_REPLACE = rf"\.replace\(\s*(?:{JS_STRING}|{JS_REGEX})\s*,\s*{JS_STRING}\s*\)"
+JS_METHOD = rf"(?:\.(?:trim|toString|toLowerCase|toUpperCase|reverse)\(\)|{JS_REPLACE})"
+JS_TERM = rf"(?:{JS_STRING}|result{JS_METHOD}*)"
+JS_EXPR = re.compile(rf"(?:return[ \t]+|result\s*=\s*)?({JS_TERM}(?:\s*\+\s*{JS_TERM})*)\s*;?")
+JAVA_SELECTOR = re.compile(
+    r"""java\.(getString|getElements)\(\s*(['"])([^\\\r\n]+?)\2\s*\)"""
+)
+JSON_PATH = r"\$(?:\.[\w-]+|\[\d+\])+"
+
+
+def translate_java(selector, body, is_list):
+    """只转换完整匹配的阅读调用，不替换脚本内部的任意代码片段。"""
+    body = re.sub(r"^(?:return\s+|result\s*=\s*)", "", body.strip()).removesuffix(";").strip()
+    if not selector:
+        match = JAVA_SELECTOR.fullmatch(body)
+        if match and (match[1] == "getElements") == is_list:
+            path = match[3].removeprefix("@@")
+            if path and match[2] not in path and not any(x in path for x in ("@js:", "<js>", "{{")):
+                return path, ""
+
+        match = re.fullmatch(
+            rf"""java\.getString\((['"])({JSON_PATH})\1\)\s*==\s*({JS_STRING})\s*\?\s*({JS_STRING})\s*:\s*({JS_STRING})""",
+            body,
+        )
+        if match:
+            return match[2], f"String(result) === {match[3]} ? {match[4]} : {match[5]}"
+
+    encode = re.fullmatch(r"java\.(md5Encode|base64Encode)\(\s*result\s*\)", body)
+    if encode:
+        return selector, f"params.nativeTool.{encode[1]}(String(result))"
+
+    timestamp = re.fullmatch(r"java\.timeFormat\(\s*(.*?)\s*\)", body)
+    if timestamp:
+        arg = timestamp[1]
+        seconds = re.search(r"""\s*(?:\*\s*1000|\+\s*(["'])000\1)$""", arg)
+        if seconds:
+            arg = arg[:seconds.start()]
+        if not selector:
+            path = re.fullmatch(r"\{\{(" + JSON_PATH + r")\}\}", arg)
+            getter = JAVA_SELECTOR.fullmatch(arg)
+            if path:
+                selector = path[1]
+            elif getter and getter[1] == "getString" and re.fullmatch(JSON_PATH, getter[3]):
+                selector = getter[3]
+            else:
+                raise Unsupported("无法确定时间戳来源")
+        elif arg != "result":
+            raise Unsupported("不支持的时间戳表达式")
+        scale = " * 1000" if seconds else ""
+        return selector, (
+            "(function(d) {\n"
+            "  if (isNaN(d.getTime())) return '';\n"
+            "  const pad = n => ('0' + n).slice(-2);\n"
+            "  return d.getFullYear() + '/' + pad(d.getMonth()+1) + '/' + pad(d.getDate())"
+            " + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());\n"
+            f"}})(new Date(Number(result){scale}))"
+        )
+    raise Unsupported("未适配的阅读 API 或复合脚本")
+
+
+JSON_ROW_JS = "@js:\nconst row = result;\n"
+
+
+def json_template(rule):
+    """香色 JSON 字段脚本中的 result 是当前记录，不是整份响应文本。"""
+    parts = re.split(r"\{\{([^{}]+)\}\}", rule)
+    terms = []
+    for index, part in enumerate(parts):
+        if index % 2 == 0:
+            if "{{" in part or "}}" in part:
+                raise Unsupported("不完整的模板")
+            terms.append(json.dumps(part, ensure_ascii=False))
+            continue
+        path, expr = part.strip(), ""
+        if path.startswith("java."):
+            path, expr = translate_java("", path, False)
+        if not re.fullmatch(JSON_PATH, path):
+            raise Unsupported("不支持的 JSON 插值")
+        keys = re.findall(r"[\w-]+", path)
+        value = f"{json.dumps(keys)}.reduce((v, k) => v == null ? undefined : v[k], row)"
+        transform = expr or "result"
+        terms.append(f"((result) => result == null ? '' : ({transform}))({value})")
+    return JSON_ROW_JS + "return " + " + ".join(terms) + ";"
+
+
+def split_js_rule(rule, is_list=False):
+    """只翻译已知可移植的表达式，不透传任意书源脚本。"""
+    match = re.fullmatch(r"(.*?)(?:@js:(.*)|<js>(.*?)</js>)", rule, re.S)
+    if match:
+        selector, inline, block = match.groups()
+        body = (inline or block or "").strip()
+        if body.startswith("java.") or re.match(r"(?:return\s+|result\s*=\s*)java\.", body):
+            return translate_java(selector.strip(), body, is_list)
+        expr = JS_EXPR.fullmatch(body)
+        if not expr:
+            raise Unsupported("JS 含未适配的表达式或外部依赖")
+        for token in re.finditer(rf"{JS_STRING}|{JS_REGEX}", expr.group(1)):
+            literal = token.group()
+            if literal.startswith("/"):
+                try:
+                    re.compile(literal[1:literal.rfind("/")])
+                except re.error as e:
+                    raise Unsupported(f"无法校验 JS 正则: {e}") from e
+        return selector.strip(), expr.group(1)
+    if "@js:" in rule or "<js>" in rule or "</js>" in rule:
+        raise Unsupported("不支持的混合 JS 规则")
+    if "{{" in rule:
+        selector = re.fullmatch(r"([^{}]*)\{\{@@([^{}]+)\}\}([^{}]*)", rule)
+        if selector:
+            before, path, after = selector.groups()
+            if not before and not after:
+                return path, ""
+            if "##" not in rule:
+                return path, f"{json.dumps(before)} + result + {json.dumps(after)}"
+        if "##" in rule:
+            raise Unsupported("动态模板与正则清洗组合")
+        call = re.fullmatch(r"([^{}]*)\{\{\s*(java\.[^{}]+)\}\}([^{}]*)", rule)
+        if call:
+            before, body, after = call.groups()
+            path, expr = translate_java("", body, is_list)
+            if before or after:
+                expr = f"{json.dumps(before)} + ({expr or 'result'}) + {json.dumps(after)}"
+            return path, expr
+        match = re.fullmatch(
+            r"([^{}]*)\{\{\s*(" + JSON_PATH + r")\s*\}\}([^{}]*)", rule
+        )
+        if not match:
+            raise Unsupported("不支持的动态模板")
+        before, path, after = match.groups()
+        if not before and not after:
+            return path, ""
+        return path, f"{json.dumps(before)} + result + {json.dumps(after)}"
+    if re.search(r"\bjava\.\w+\s*\(", rule):
+        raise Unsupported("未适配的阅读 API")
+    return rule, ""
 
 
 def convert_rule(rule, issues, where, variables=None, item_tag="*"):
@@ -298,12 +479,23 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*"):
     try:
         if variables:
             rule = expand_get(rule, variables)
-        if "@js:" in rule or "<js>" in rule or "{{" in rule:
-            raise Unsupported("规则内含 JS 表达式")
         stripped = rule.strip()
-        if len(stripped) > 1 and stripped.startswith("-") and not stripped.startswith("--"):
-            issues.append(f"{where}: 原规则带倒序前缀 '-'，已剥离，香色需人工确认是否需要倒序 -> {rule}")
-            rule = stripped[1:]
+        reverse = len(stripped) > 1 and stripped.startswith("-") and not stripped.startswith("--")
+        is_list = where.endswith((".chapterList", ".bookList"))
+        if (where.endswith(".ruleContent.content") and has_title_pattern(stripped)
+                and "@js:" not in stripped and "<js>" not in stripped):
+            rule, expr = stripped, ""
+        elif (not is_list and stripped.count("{{") > 1 and "##" not in stripped
+              and "@js:" not in stripped and "<js>" not in stripped):
+            return json_template(stripped)
+        else:
+            rule, expr = split_js_rule(stripped[1:] if reverse else stripped, is_list)
+        if reverse:
+            if expr or not is_list:
+                raise Unsupported("不支持的倒序规则")
+            expr = "result.reverse()"
+        if expr and not rule:
+            return f"@js:\nreturn {expr};"
         # legado 的 || 是多选一、&& 是结果合并，香色的 || 已被 @js 管道占用，
         # 两者统一降级成 XPath 并集，语义近似(并集 vs 优先)
         branches = []
@@ -341,7 +533,11 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*"):
 
         _, steps = parse_regex_suffix(ok[0][1])
         if steps:
-            return f"{xpath}||{regex_steps_to_js(steps)}"
+            if expr:
+                raise Unsupported("正则清洗与 JS 后处理组合")
+            return regex_steps_to_js(steps, xpath)
+        if expr:
+            return f"{xpath}||@js:\nreturn {expr};"
         return xpath
     except Unsupported as e:
         issues.append(f"{where}: {e}，需人工改写 -> {rule}")
@@ -439,12 +635,71 @@ def parse_explore(explore_url):
 SOURCE_TYPE_MAP = {0: "text", 1: "audio", 2: "image", 3: "file"}
 
 
+def jsoup_content_parser(rule, next_xpath):
+    """把 Jsoup 的容器和标签过滤编译到 DOM 字段，JSParser 负责组装正文与分页。"""
+    match = re.fullmatch(
+        r"@js:\s*var doc\s*=\s*org\.jsoup\.Jsoup\.parse\(result\);\s*"
+        r"""var content\s*=\s*String\(doc\.select\((['"])([#.][\w-]+)\1\)\.html\(\)\);\s*"""
+        r"(.+?)\s*content;?", rule.strip(), re.S,
+    )
+    if not match or (next_xpath and (not next_xpath.startswith("/") or "||" in next_xpath)):
+        return None
+    xpath = rule_to_xpath(match[2]) + "//text()[normalize-space(translate(., '\u3000\u00a0', ''))]"
+    for statement in match[3].splitlines():
+        step = re.fullmatch(
+            rf"""content\s*=\s*content\.replace\(({JS_REGEX}),\s*(['"])\2\);""",
+            statement.strip(),
+        )
+        if not step:
+            return None
+        # 仅映射能用祖先节点条件表达的删除规则，不在整页上执行正文正则。
+        tag = re.fullmatch(
+            r'/<([a-z]\w*) (?:\[\^>\]\*)?([\w-]+)="([\w: #;-]+)(\[\^"\]\*)?"'
+            r'\[\^>\]\*>(\[\^<\]\*|\[\\s\\S\]\*\?)<\\/\1>/g', step[1]
+        )
+        if not tag:
+            return None
+        name, attr, value, prefix, body = tag.groups()
+        condition = f"starts-with(@{attr}, '{value}')" if prefix else f"@{attr}='{value}'"
+        if body == "[^<]*":
+            condition += " and not(*)"
+        xpath += f"[not(ancestor::{name}[{condition}])]"
+    if next_xpath.endswith("/@href"):
+        next_xpath = next_xpath[:-6] + "[not(contains(., '下一章'))]/@href"
+    return xpath, next_xpath, r"""function functionName(config, params, result) {
+  var text, next;
+  if (result && typeof result.content !== 'undefined') {
+    text = result.content;
+    next = result.nextPageUrl;
+  } else if (typeof result === 'string' && params.nativeTool && params.nativeTool.XPathParserWithSource) {
+    var doc = params.nativeTool.XPathParserWithSource(result);
+    var nodes = doc.queryWithXPath(config.content);
+    text = [];
+    for (var i = 0; nodes && i < nodes.length; i++) text.push(nodes[i].content());
+    var links = config.nextPageUrl && doc.queryWithXPath(config.nextPageUrl);
+    if (links && links.length) next = links[0].content();
+  } else {
+    throw new Error('JSParser: expected DOM content or HTML with XPathParserWithSource, got ' + typeof result);
+  }
+  if (Array.isArray(text)) text = text.join('\n');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('JSParser: empty chapter content');
+  var page = {content: text, success: true};
+  if (Array.isArray(next)) next = next[0];
+  if (next) {
+    page.nextPageUrl = next;
+    page.more = page.autoRequestMore = true;
+  }
+  return page;
+}"""
+
+
 def build_action(action_id, host, headers, fields):
+    is_json = any(isinstance(v, str) and v.startswith(("$.", "$[", JSON_ROW_JS)) for v in fields.values())
     action = {
         "actionID": action_id,
         "host": host,
         "parserID": "DOM",
-        "responseFormatType": "html",
+        "responseFormatType": "json" if is_json else "html",
         "validConfig": "",
     }
     if headers:
@@ -544,19 +799,27 @@ def convert_source(src, issues):
             f"请人工在 chapterList.requestInfo 里用字符串规则推导 -> {rb['tocUrl']}"
         )
 
-    content = cv(rc.get("content"), "ruleContent.content")
+    next_content = cv(rc.get("nextContentUrl"), "ruleContent.nextContentUrl")
     replace_regex = rc.get("replaceRegex")
+    raw_content = rc.get("content")
+    compiled = None
+    if isinstance(raw_content, str) and not replace_regex:
+        compiled = jsoup_content_parser(raw_content, next_content)
+    if compiled:
+        content, next_content, parser = compiled
+    else:
+        content = cv(raw_content, "ruleContent.content")
     if content and replace_regex:
         raw = replace_regex if replace_regex.startswith("##") else "##" + replace_regex
         _, steps = parse_regex_suffix(raw)
-        if steps:
-            if "||@js:" in content:
-                issues.append(f"{where}: content 同时存在选择器正则与 replaceRegex，仅保留前者")
-            else:
-                content += "||" + regex_steps_to_js(steps)
+        if "@js:" in raw or "<js>" in raw or ("{{" in raw and not has_title_pattern(raw)):
+            issues.append(f"{where}: replaceRegex 含未适配的动态规则")
+        elif steps:
+            content = regex_steps_to_js(steps, content)
 
     chapter_content = build_action("chapterContent", host, headers, {"content": content})
-    next_content = cv(rc.get("nextContentUrl"), "ruleContent.nextContentUrl")
+    if compiled:
+        chapter_content["JSParser"] = parser
     if next_content:
         chapter_content["nextPageUrl"] = next_content
         chapter_content["moreKeys"] = {"maxPage": 50}
@@ -564,6 +827,8 @@ def convert_source(src, issues):
     book_world = {}
     explore_items = parse_explore(src.get("exploreUrl"))
     if explore_items:
+        if any("@js:" in url or "<js>" in url for _, url in explore_items):
+            issues.append(f"{where}.exploreUrl: 发现页地址内含未适配的 JS")
         re_ = src.get("ruleExplore") or {}
         filters = "_type\n" + "\n".join(f"{t}::{u}" for t, u in explore_items)
         explore_list = cv(re_.get("bookList"), "ruleExplore.bookList")
@@ -620,7 +885,7 @@ def convert_source(src, issues):
 SKIP_VALIDATE = {
     "actionID", "host", "parserID", "responseFormatType", "validConfig",
     "sourceName", "sourceUrl", "sourceType", "weight", "miniAppVersion",
-    "lastModifyTime", "requestInfo",
+    "lastModifyTime", "requestInfo", "JSParser",
 }
 
 
@@ -689,7 +954,7 @@ def main():
     parser.add_argument(
         "-o", "--output", default="shuyuan_converted_xs.xbs", help="输出的 .xbs 文件路径"
     )
-    parser.add_argument("--report", help="把待人工处理清单写入该文件")
+    parser.add_argument("--report", help="把跳过书源的原因写入该文件")
     parser.add_argument("--only", help="只输出指定书源，多个用逗号分隔")
     args = parser.parse_args()
 
@@ -705,19 +970,30 @@ def main():
         sources = [s for s in sources if (s.get("bookSourceName") or "").strip() in order]
         sources.sort(key=lambda s: order[(s.get("bookSourceName") or "").strip()])
 
+    if etree is None:
+        parser.error("未安装 lxml，无法校验 XPath，未导出书源")
+
     issues, result = [], {}
+    skipped = bad = 0
     for src in sources:
-        name, converted = convert_source(src, issues)
+        source_issues = []
+        name, converted = convert_source(src, source_issues)
         if not name:
-            issues.append(f"跳过无 bookSourceName 的书源: {src.get('bookSourceUrl')}")
+            source_issues.append(f"跳过无 bookSourceName 的书源: {src.get('bookSourceUrl')}")
+        else:
+            bad += validate({name: converted}, source_issues)
+        if source_issues:
+            skipped += 1
+            issues.extend(source_issues)
             continue
         result[name] = converted
 
-    bad = validate(result, issues)
-    save_xbs(result, args.output)
-
-    print(f"已转换 {len(result)} 个书源 -> {args.output}")
-    print(f"XPath 语法错误 {bad} 条，待人工处理 {len(issues)} 项")
+    if result:
+        save_xbs(result, args.output)
+        print(f"已导出 {len(result)} 个书源 -> {args.output}")
+    else:
+        print("没有符合条件的书源，未写入输出文件", file=sys.stderr)
+    print(f"跳过 {skipped} 个书源，共 {len(issues)} 项问题，其中 XPath 语法错误 {bad} 条")
     if args.report:
         with open(args.report, "w", encoding="utf-8") as f:
             f.write("\n".join(issues))
@@ -725,7 +1001,7 @@ def main():
     else:
         for item in issues:
             print("  -", item)
-    return 1 if bad else 0
+    return 0 if result else 1
 
 
 if __name__ == "__main__":

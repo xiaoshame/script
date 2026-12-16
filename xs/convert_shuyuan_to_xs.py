@@ -2,10 +2,15 @@
 r"""阅读(legado) 书源 -> 香色(xiangse) 书源 转换器。
 
 搜索和详情简介默认将 “ ” 转成 「 」，--keep-desc-quotes 保留原样。
-搜索规则为裸 a@href 时取首个链接；站点专用选择器见同目录 site_rules.json。
+搜索规则为裸 a@href 时取首个链接；站点专用选择器和目录地址改写见同目录 site_rules.json。
+错层小说网和 PO文屋仅在域名、目录入口和章节列表规则均匹配时改写目录地址。
+无错书吧旧版目录降级为详情页的开始阅读及最新章节，不含完整目录；--report 记录该限制。
+无错书吧正文需客户端支持 WebView，渲染后只读取 #booktxt 的直接子段落。
 
 默认跳过转换失败或 XPath 语法错误的书源；已知降级分支和待客户端验证项写入报告。
 --allow-missing-metadata 可舍弃无法转换的非必需元数据，--report 记录跳过和舍弃原因。
+--require-complete 仅导出具有搜索、章节列表、章节链接和正文规则的书源，不代表联网实测。
+同名书源追加序号，避免导出时覆盖。支持裸 Mozilla UA、简单 :has()、静态 HTML 多字段模板及换行 JS 方法链。
 python .\convert_shuyuan_to_xs.py -o xs_remote.xbs --report xs_remote.txt
 python .\convert_shuyuan_to_xs.py .\shuyuan.json -o xs_local.xbs --report xs_local.txt
 
@@ -21,7 +26,11 @@ python .\convert_shuyuan_to_xs.py .\shuyuan.json -o xs_local.xbs --report xs_loc
   - 静态 getString/getElements 转选择器，单参数编码与时间格式化转香色 JS
   - URL 字段支持 legado 的 {$...} 插值；目录请求支持仅改写 baseUrl 的受限表达式
   - chapterList.requestInfo 的 result 是详情 URL，不能假定能读取详情页 HTML
-  - 字段 XPath 一律以 // 开头，textNodes 对应 /text()
+  - --toc-bridge 实验性启用同源 HTML 目录中转：第 1 页只取入口，第 2 页起保留章节。
+    依赖香色 DOM 后处理、空列表继续分页；多页目录还需原始响应及 XPathParserWithSource。
+  - 字段 JS 的 baseUrl 映射到 params.responseUrl，支持受限切片、分割、捕获、URI 编解码和十六进制转义。
+  - 整页单条搜索或单章列表缺少链接时使用当前响应地址；多条列表不推断链接。
+  - 支持从链接提取数字 ID、按整数分桶并拼接封面或详情地址；textNodes 对应 /text()
 """
 import argparse
 import ast
@@ -42,10 +51,12 @@ try:
 except ImportError:
     etree = None
 
+# DEFAULT_SOURCE_URL = (
+#     "https://shuyuan-api.yiove.com/import/book-source-collection/fa456c32-1350-4e1e-855d-466eab42a041"
+# )
 DEFAULT_SOURCE_URL = (
-    "https://shuyuan-api.yiove.com/import/book-source-collection/fa456c32-1350-4e1e-855d-466eab42a041"
+    "https://shuyuan-api.yiove.com/import/book-source-collection/452b0928-417c-46c0-96db-d8c08a7cfb03"
 )
-
 
 # ---------------------------------------------------------------- 规则解析
 
@@ -209,6 +220,9 @@ def css_pseudo(token):
     if typed:
         tag, qualifier, position = typed.groups()
         return tag + (qualifier or ""), f"[count(preceding-sibling::{tag}) = {int(position) - 1}]"
+    has = re.fullmatch(r"([\w.#*-]*):has\(([A-Za-z_][\w-]*)\)", token)
+    if has:
+        return has[1] or "*", f"[descendant::{has[2]}]"
     match = CSS_PSEUDO.fullmatch(token)
     if not match:
         return token, ""
@@ -391,6 +405,23 @@ def fallback_xpath(branches, item_tag, root, is_list):
     )
 
 
+def html_template(rule, item_tag):
+    parts = re.split(r"\{\{@@([^{}]+)\}\}", rule)
+    values = []
+    for i, part in enumerate(parts):
+        if i % 2:
+            if (not part.endswith(("@text", "@content")) or part.startswith(("/", "$", "@xpath:"))
+                    or any(op in part for op in ("||", "&&", "%%", "~=", "～="))):
+                raise Unsupported("HTML 插值仅支持静态单值文本或属性")
+            values.append(f"string({rule_to_xpath(part, item_tag)})")
+        elif part:
+            if "{{" in part or "}}" in part or ('"' in part and "'" in part):
+                raise Unsupported("不支持的 HTML 插值")
+            quote = "'" if '"' in part else '"'
+            values.append(quote + part + quote)
+    return "concat(" + ", ".join(values) + ")"
+
+
 def metadata_concat(base, item_tag, root):
     values = []
     for part in split_top(base, "&&"):
@@ -451,11 +482,16 @@ def infer_item_tag(list_xpath):
     return tags[-1] if tags else "*"
 
 
-JS_STRING = r"""(?:"(?:[^"\\\r\n]|\\["'\\/bfnrt])*"|'(?:[^'\\\r\n]|\\["'\\/bfnrt])*')"""
+JS_ESCAPE = r"""\\(?:["'\\/bfnrtv]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})"""
+JS_STRING = rf"""(?:"(?:[^"\\\r\n\u2028\u2029]|{JS_ESCAPE})*"|'(?:[^'\\\r\n\u2028\u2029]|{JS_ESCAPE})*')"""
 JS_REGEX = r"/(?!\*)(?:[^/\\\r\n\u2028\u2029]|\\[^\r\n\u2028\u2029])+/g?i?m?"
 JS_REPLACE = rf"\.replace\(\s*(?:{JS_STRING}|{JS_REGEX})\s*,\s*{JS_STRING}\s*\)"
-JS_METHOD = rf"(?:\.(?:trim|toString|toLowerCase|toUpperCase|reverse)\(\)|{JS_REPLACE})"
-JS_TERM = rf"(?:{JS_STRING}|result{JS_METHOD}*)"
+JS_SLICE = r"\.(?:substring|slice)\(\s*-?[0-9]+(?:\s*,\s*-?[0-9]+)?\s*\)"
+JS_SPLIT = rf"\.split\({JS_STRING}\)(?:\[[0-9]+\]|\.pop\(\)|\.join\({JS_STRING}\))"
+JS_METHOD = rf"(?:\.(?:trim|toString|toLowerCase|toUpperCase|reverse)\(\)|{JS_REPLACE}|{JS_SLICE}|{JS_SPLIT})"
+JS_CHAIN = rf"(?:\s*{JS_METHOD})*"
+JS_VALUE = rf"(?:result|baseUrl|String\((?:result|baseUrl)\)){JS_CHAIN}"
+JS_TERM = rf"(?:{JS_STRING}|{JS_VALUE}|(?:decodeURI|decodeURIComponent|encodeURIComponent)\({JS_VALUE}\))"
 JS_EXPR = re.compile(rf"(?:return[ \t]+|result\s*=\s*)?({JS_TERM}(?:\s*\+\s*{JS_TERM})*)\s*;?")
 JAVA_SELECTOR = re.compile(
     r"""java\.(getString|getElements)\(\s*(['"])([^\\\r\n]+?)\2\s*\)"""
@@ -463,7 +499,7 @@ JAVA_SELECTOR = re.compile(
 JSON_PATH = r"\$(?:\.[\w-]+|\[\d+\])+"
 JSON_URL_SLOT = re.compile(r"\{(" + JSON_PATH + r")\}")
 URL_FIELDS = (".bookUrl", ".chapterUrl", ".nextTocUrl", ".nextContentUrl")
-TOC_URL_TERM = rf"(?:{JS_STRING}|(baseUrl)\b(?:{JS_REPLACE})*)"
+TOC_URL_TERM = rf"(?:{JS_STRING}|(baseUrl)\b{JS_CHAIN})"
 TOC_URL_EXPR = re.compile(rf"{TOC_URL_TERM}(?:\s*\+\s*{TOC_URL_TERM})*")
 
 
@@ -553,6 +589,63 @@ def json_template(rule, *, url=False):
     return JSON_ROW_JS + "return " + " + ".join(terms) + ";"
 
 
+BUCKET_URL = re.compile(
+    r"(?:var\s+id\s*=\s*result\.match\((?P<direct>/[^\r\n]+/)\)\[1\]"
+    r"|r\s*=\s*result\.match\((?P<indirect>/[^\r\n]+/)\)\s*;?\s*id\s*=\s*r\[1\])"
+    r"\s*;?\s*var\s+iid\s*=\s*parseInt\(id\s*/\s*([1-9]\d{0,8})\)\s*;\s*"
+    rf"({JS_STRING}(?:\s*\+\s*(?:iid|id|{JS_STRING}))+?)\s*;?"
+)
+
+
+def bucket_url_expression(body):
+    """仅接受数字 ID 捕获、整数分桶和字面量拼接，不执行输入脚本。"""
+    match = BUCKET_URL.fullmatch(body)
+    if not match:
+        return None
+    direct, indirect, divisor, template = match.groups()
+    pattern = direct or indirect
+    if pattern not in (r'/(\d+)\/?$/', r'/(\d+)\.html/', r'/_(\d+)/', r'/(\d+)$/'):
+        return None
+    return (f"(function(m) {{ if (!m) return ''; const id = m[1]; "
+            f"const iid = parseInt(id / {divisor}); return {template}; "
+            f"}})(String(result).match({pattern}))")
+
+
+JS_TOKEN = re.compile(rf"{JS_STRING}|{JS_REGEX}|\bbaseUrl\b")
+
+
+def field_expression(expr):
+    # 只替换标识符，不能改写字符串和正则中的 baseUrl。
+    for token in JS_TOKEN.finditer(expr):
+        literal = token.group()
+        if literal.startswith('/'):
+            try:
+                re.compile(literal[1:literal.rfind('/')])
+            except re.error as e:
+                raise Unsupported(f"无法校验 JS 正则: {e}") from e
+    return JS_TOKEN.sub(lambda m: 'params.responseUrl' if m[0] == 'baseUrl' else m[0], expr)
+
+
+FIELD_CAPTURE = re.compile(
+    rf"(?:var|let|const)\s+([A-Za-z_]\w*)\s*=\s*(result|baseUrl)\.match\(({JS_REGEX})\)\s*;\s*"
+    rf"(?:return[ \t]+)?(?:({JS_STRING})\s*\+\s*)?\1\[([1-9]\d*)\](?:\s*\+\s*({JS_STRING}))?\s*;?"
+)
+
+
+def capture_expression(match):
+    _, source, literal, prefix, index, suffix = match.groups()
+    pattern, flags = literal[1:].rsplit('/', 1)
+    try:
+        if 'g' in flags or len(index) > 5 or int(index) > re.compile(pattern).groups:
+            raise Unsupported('无效的 JS 捕获组')
+    except re.error as e:
+        raise Unsupported(f'无法校验 JS 正则: {e}') from e
+    value = 'params.responseUrl' if source == 'baseUrl' else 'result'
+    parts = [part for part in (prefix, f'm[{index}]', suffix) if part]
+    return (f"(function(m) {{ return m && m[{index}] != null ? {' + '.join(parts)} : ''; "
+            f"}})(String({value}).match({literal}))")
+
+
 def split_js_rule(rule, is_list=False):
     """只翻译已知可移植的表达式，不透传任意书源脚本。"""
     match = re.fullmatch(r"(.*?)(?:@js:(.*)|<js>(.*?)</js>)", rule, re.S)
@@ -561,17 +654,14 @@ def split_js_rule(rule, is_list=False):
         body = (inline or block or "").strip()
         if body.startswith("java.") or re.match(r"(?:return\s+|result\s*=\s*)java\.", body):
             return translate_java(selector.strip(), body, is_list)
+        if selector.strip() and not is_list and (bucket := bucket_url_expression(body)):
+            return selector.strip(), bucket
+        if not is_list and (capture := FIELD_CAPTURE.fullmatch(body)):
+            return selector.strip(), capture_expression(capture)
         expr = JS_EXPR.fullmatch(body)
         if not expr:
             raise Unsupported("JS 含未适配的表达式或外部依赖")
-        for token in re.finditer(rf"{JS_STRING}|{JS_REGEX}", expr.group(1)):
-            literal = token.group()
-            if literal.startswith("/"):
-                try:
-                    re.compile(literal[1:literal.rfind("/")])
-                except re.error as e:
-                    raise Unsupported(f"无法校验 JS 正则: {e}") from e
-        return selector.strip(), expr.group(1)
+        return selector.strip(), field_expression(expr[1])
     if "@js:" in rule or "<js>" in rule or "</js>" in rule:
         raise Unsupported("不支持的混合 JS 规则")
     if "{{" in rule:
@@ -639,6 +729,8 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*", root=""):
         if variables:
             rule = expand_get(rule, variables)
         stripped = rule.strip()
+        if where.endswith(".ruleContent.content"):
+            stripped = stripped.replace("{{title}}", "{{chapter.title}}")
         if where.endswith(".ruleToc.chapterList") and (match := FULL_TOC_FILTER.fullmatch(stripped)):
             return filtered_toc_xpath(match)
         reverse = len(stripped) > 1 and stripped.startswith("-") and not stripped.startswith("--")
@@ -657,6 +749,8 @@ def convert_rule(rule, issues, where, variables=None, item_tag="*", root=""):
               and "@js:" not in stripped and "<js>" not in stripped):
             if root:
                 raise Unsupported("解析根节点内的动态模板")
+            if "{{@@" in stripped and where.endswith((".kind", ".lastChapter", ".intro", ".author", ".name")):
+                return html_template(stripped, item_tag)
             return json_template(stripped)
         else:
             rule, expr = split_js_rule(stripped[1:] if reverse else stripped, is_list)
@@ -746,8 +840,83 @@ def build_toc_request_info(rule):
     return request + f"return ({body});"
 
 
+def install_toc_bridge(rule, chapter, root):
+    """详情作为目录第 1 页，只传递入口链接，不保留详情中的最新章节。"""
+    if (chapter['responseFormatType'] != 'html' or not chapter.get('list')
+            or not chapter.get('url') or not chapter.get('title')):
+        return False
+    slot = re.fullmatch(r'(https?://[^\s{}]+|/[^\s{}]*)\{\{@@([^{}]+@data-[\w-]+)\}\}([^\s{}]*)', rule)
+    if slot:
+        rule = slot[2]
+    if any(marker in rule for marker in ('##', '{{', '@js:', '<js>', '@put:', '@get:', '&&', '%%')):
+        return False
+    branches = split_top(rule, '||')
+    if not slot and not all(part.strip().endswith(('@href', '@content')) for part in branches):
+        return False
+    errors = []
+    entry = convert_rule(rule, errors, 'ruleBookInfo.tocUrl', root=root)
+    if errors or not entry.startswith(('/', '(')) or '||' in entry:
+        return False
+    following = chapter.get('nextPageUrl')
+    if slot:
+        if following:
+            return False
+        entry += ('||@js:\nif (!result) return "";\nreturn ' + json.dumps(slot[1])
+                  + ' + encodeURIComponent(result) + ' + json.dumps(slot[3]) + ';')
+    if following:
+        if not following.startswith(('/', '(')) or '||' in following:
+            return False
+        if etree is None:
+            return False
+        try:
+            etree.XPath(entry)
+            etree.XPath(following)
+        except etree.XPathSyntaxError:
+            return False
+        chapter['nextPageUrl'] = (
+            '@js:\nconst xp = Number(params.pageIndex) === 1 ? ' + json.dumps(entry)
+            + ' : ' + json.dumps(following) + ';\n'
+            'const doc = params.nativeTool.XPathParserWithSource(result);\n'
+            'const nodes = doc.queryWithXPath(xp);\n'
+            'return nodes && nodes.length ? nodes[0].content() : "";'
+        )
+    else:
+        chapter['nextPageUrl'] = entry
+    chapter['moreKeys'] = {'maxPage': 201 if following else 2}
+    chapter['JSParser'] = r'''function functionName(config, params, result) {
+  const first = Number(params.pageIndex) === 1;
+  if (!result || !params.pageIndex) throw new Error('Missing catalog page context');
+  const page = {list: first ? [] : result.list, success: true};
+  if (!Array.isArray(page.list)) throw new Error('Missing catalog list');
+  let next = result.nextPageUrl;
+  if (Array.isArray(next)) next = next[0];
+  if (!first && config.moreKeys.maxPage === 2) next = '';
+  if (next) {
+    next = String(next).trim().split('#')[0];
+    const base = params.responseUrl;
+    const origin = base.match(/^https?:\/\/[^/?#]+/i)[0];
+    if (!next || /[\\\x00-\x20]/.test(next)) throw new Error('Invalid catalog link');
+    if (next.startsWith('//')) next = base.split(':')[0] + ':' + next;
+    else if (next.startsWith('/')) next = origin + next;
+    else if (next.startsWith('?')) next = base.split(/[?#]/)[0] + next;
+    else if (!/^[a-z][\w+.-]*:/i.test(next)) {
+      const path = base.split(/[?#]/)[0].slice(origin.length);
+      next = origin + (path ? path.slice(0, path.lastIndexOf('/') + 1) : '/') + next;
+    }
+    if (!next.startsWith(origin + '/') || next === base.split('#')[0])
+      throw new Error('Invalid catalog destination');
+    page.nextPageUrl = next;
+    page.more = page.autoRequestMore = true;
+  } else if (first) throw new Error('Missing catalog link');
+  return page;
+}'''
+    return True
+
+
 def parse_static_headers(raw):
-    """Accept JSON and quoted, flat object literals without evaluating JS."""
+    """Accept static browser user agents and flat objects without evaluating JS."""
+    if re.fullmatch(r"Mozilla/\d+(?:\.\d+)? [\x20-\x7e]+", raw) and not re.search(r"[{}<>]|@js:", raw):
+        return {"User-Agent": raw}
     try:
         headers = json.loads(raw)
     except json.JSONDecodeError:
@@ -952,17 +1121,23 @@ OPTIONAL_METADATA = {"author", "coverUrl", "intro", "kind", "wordCount", "lastCh
 SITE_RULES = json.loads(Path(__file__).with_name('site_rules.json').read_text(encoding='utf-8-sig'))
 
 
-def apply_site_rules(src, host):
+def apply_site_rules(src, host, notes=None):
     def matches(patch):
         return all((src.get(group) or {}).get(key) == value
                    for group, fields in patch['match'].items() for key, value in fields.items())
 
     result = src.copy()
+    # 只有本地站点配置可启用 WebView，不信任远端同名字段。
+    result['_content_webview'] = False
     for site in SITE_RULES:
         if host not in site['hosts'] or not matches(site):
             continue
         for patch in [site, *site.get('optional', [])]:
             if matches(patch):
+                if patch.get('contentWebView') is True:
+                    result['_content_webview'] = True
+                if notes is not None and patch.get('note'):
+                    notes.append(f"降级转换：{src.get('bookSourceName') or host} {patch['note']}")
                 for group, fields in patch['replace'].items():
                     result[group] = {**(result.get(group) or {}), **fields}
     return result
@@ -978,7 +1153,7 @@ def search_rules(rules):
 
 
 def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, notes=None,
-                   keep_desc_quotes=False):
+                   keep_desc_quotes=False, toc_bridge=False):
     name = (src.get("bookSourceName") or "").strip()
     # 阅读用 #🎃 等片段区分同站书源，香色会直接把相对路径拼接到 host 后。
     host = (src.get("bookSourceUrl") or "").strip().partition("#")[0].rstrip("/")
@@ -992,7 +1167,7 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
         except (Unsupported, TypeError) as e:
             issues.append(f"{where}: {e}")
 
-    src = apply_site_rules(src, host)
+    src = apply_site_rules(src, host, notes)
     rs = search_rules(src.get("ruleSearch") or {})
     rb = src.get("ruleBookInfo") or {}
     rt = src.get("ruleToc") or {}
@@ -1007,7 +1182,7 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
         # init 取第一个匹配节点作为详情字段的解析根。
         if init == "meta":
             detail_root = "//meta"
-        elif re.fullmatch(r"(?:tag\.|id\.|class\.)[\w-]+", init):
+        elif re.fullmatch(r"(?:tag\.|id\.|class\.|[.#])[\w-]+", init):
             detail_root = f"({rule_to_xpath(init)})[1]"
         else:
             issues.append(f"{where}: ruleBookInfo.init 不是可限定作用域的静态根节点 -> {init}")
@@ -1027,7 +1202,7 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
             rule, field_issues, f"{where}.{field}", variables if use_vars else None, item_tag,
             detail_root if use_vars else "",
         )
-        if notes is not None and value.startswith("normalize-space(concat("):
+        if notes is not None and value.startswith(("normalize-space(concat(", "concat(")):
             notes.append(f"待验证：{where}.{field} 使用字符串 XPath，请在香色确认拼接结果")
         return value
 
@@ -1040,6 +1215,10 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
     else:
         search_request = build_request_info(host, url, method, params, issues, search_where)
     search_list = cv(rs.get("bookList"), "ruleSearch.bookList")
+    # 整页单条结果未指定链接时，阅读沿用当前响应地址。
+    if (rs.get('bookList') in ('body', 'tag.body', 'tag.html') and not rs.get('bookUrl')
+            and rs.get('name') and src.get('searchUrl')):
+        rs = dict(rs, bookUrl='@js:baseUrl')
     s_tag = infer_item_tag(search_list)
     search_book = build_action(
         "searchBook",
@@ -1081,6 +1260,9 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
 
     toc_list = cv(rt.get("chapterList"), "ruleToc.chapterList")
     t_tag = infer_item_tag(toc_list)
+    if (rt.get('chapterList') in ('body', 'tag.body', 'tag.html') and not rt.get('chapterUrl')
+            and rt.get('chapterName') and rc.get('content') and not rt.get('nextTocUrl')):
+        rt = dict(rt, chapterUrl='@js:baseUrl')
     chapter_list = build_action(
         "chapterList",
         host,
@@ -1105,6 +1287,9 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
         toc_request = build_toc_request_info(toc_rule)
         if toc_request:
             chapter_list["requestInfo"] = toc_request
+        elif toc_bridge and install_toc_bridge(toc_rule, chapter_list, detail_root):
+            if notes is not None:
+                notes.append(f"待验证：{where} 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser")
         else:
             issues.append(
                 f"{where}: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> {rb['tocUrl']}"
@@ -1121,6 +1306,7 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
     else:
         content = cv(raw_content, "ruleContent.content")
     if content and replace_regex:
+        replace_regex = replace_regex.replace("{{title}}", "{{chapter.title}}")
         raw = replace_regex if replace_regex.startswith("##") else "##" + replace_regex
         _, steps = parse_regex_suffix(raw)
         if "@js:" in raw or "<js>" in raw or ("{{" in raw and not has_title_pattern(raw)):
@@ -1129,6 +1315,10 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
             content = regex_steps_to_js(steps, content)
 
     chapter_content = build_action("chapterContent", host, headers, {"content": content})
+    if src['_content_webview']:
+        chapter_content['requestInfo'] = (
+            '@js:\nreturn {url: result, httpHeaders: config.httpHeaders, webView: true};'
+        )
     if compiled:
         chapter_content["JSParser"] = parser
     if next_content:
@@ -1253,6 +1443,29 @@ def save_xbs(result, output_path):
         f.write(encrypted)
 
 
+def missing_reading_fields(src, converted):
+    required = {
+        'searchBook': ('requestInfo', 'list', 'bookName', 'detailUrl'),
+        'chapterList': ('list', 'title', 'url'),
+        'chapterContent': ('content',),
+    }
+    missing = [] if (src.get('searchUrl') or '').strip() else ['searchUrl']
+    return missing + [f'{action}.{key}' for action, fields in required.items()
+                      for key in fields if not converted[action].get(key)]
+
+
+def add_source(result, name, converted, notes):
+    key = name
+    index = 1
+    while key in result:
+        index += 1
+        key = f'{name} ({index})'
+    if key != name:
+        notes.append(f'同名书源：{name} 已重命名为 {key}')
+        converted['sourceName'] = key
+    result[key] = converted
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -1270,6 +1483,8 @@ def main():
         "--allow-missing-metadata", action="store_true",
         help="不因非必需元数据规则无法转换而跳过书源；目录、正文等仍必须通过校验",
     )
+    parser.add_argument("--require-complete", action="store_true", help="要求搜索、目录、章节链接和正文规则齐全")
+    parser.add_argument("--toc-bridge", action="store_true", help="实验性：通过详情页分页中转同源 HTML 目录链接")
     parser.add_argument("--only", help="只输出指定书源，多个用逗号分隔")
     parser.add_argument("--keep-desc-quotes", action="store_true", help="保留搜索和详情简介的原始中文双引号")
     parser.add_argument("--toc-overrides", help='本地 JSON 映射，例如 {"https://example.org":"{{baseUrl}}/toc"}；同页用 baseUrl')
@@ -1313,17 +1528,21 @@ def main():
         metadata_warnings = [] if args.allow_missing_metadata else None
         name, converted = convert_source(src, source_issues, metadata_warnings=metadata_warnings,
                                          toc_overrides=toc_overrides, notes=source_notes,
-                                         keep_desc_quotes=args.keep_desc_quotes)
+                                         keep_desc_quotes=args.keep_desc_quotes, toc_bridge=args.toc_bridge)
         if not name:
             source_issues.append(f"跳过无 bookSourceName 的书源: {src.get('bookSourceUrl')}")
         else:
             bad += validate({name: converted}, source_issues)
+        if args.require_complete and not source_issues:
+            missing_fields = missing_reading_fields(src, converted)
+            if missing_fields:
+                source_issues.append(f"{name}: 缺少阅读字段 {', '.join(missing_fields)}")
         if source_issues:
             skipped += 1
             issues.extend(source_issues)
             issues.extend(metadata_warnings or [])
             continue
-        result[name] = converted
+        add_source(result, name, converted, notes)
         warnings.extend(metadata_warnings or [])
         notes.extend(source_notes)
 

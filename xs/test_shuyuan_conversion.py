@@ -9,6 +9,55 @@ else:
 
 
 class ShuyuanConversionTest(unittest.TestCase):
+    def test_batch_preserves_duplicate_names_and_flags_empty_sources(self):
+        result, notes = {}, []
+        for name in ('demo', 'demo (2)', 'demo'):
+            _, converted = converter.convert_source({'bookSourceName': name}, [])
+            self.assertIn('chapterContent.content', converter.missing_reading_fields({}, converted))
+            converter.add_source(result, name, converted, notes)
+        self.assertEqual(list(result), ['demo', 'demo (2)', 'demo (3)'])
+        self.assertEqual(result['demo (3)']['sourceName'], 'demo (3)')
+
+    def test_numeric_bucket_templates(self):
+        for capture in (r'var id = result.match(/(\d+)\/?$/)[1];',
+                        'r=result.match(/_(\\d+)/)\nid=r[1]\n'):
+            rule = 'a@href@js:' + capture + "var iid = parseInt(id/1000); '/'+iid+'_'+id+'/'"
+            issues = []
+            converted = converter.convert_rule(rule, issues, 'demo.ruleExplore.bookUrl')
+            self.assertFalse(issues)
+            script = converted.split('||')[1]
+            self.assertEqual(self.run_field_js(script, '/x_12345/'), '/12_12345/')
+            self.assertEqual(self.run_field_js(script, '/none/'), '')
+            self.assertFalse(converter.convert_rule(rule + '+other()', issues, 'demo.ruleExplore.bookUrl'))
+
+    def test_static_html_slots_and_descendant_filter(self):
+        doc = converter.etree.HTML('<ul><li>skip</li><li><b><a>A</a></b><i>B</i></li></ul>')
+        issues = []
+        path = converter.convert_rule('ul li:has(a)', issues, 'demo.ruleSearch.bookList')
+        self.assertEqual(len(doc.xpath(path)), 1)
+        template = converter.convert_rule('{{@@a@text}},{{@@i@text}}', issues, 'demo.ruleBookInfo.kind')
+        self.assertEqual(doc.xpath(template), 'A,B')
+        self.assertFalse(issues)
+        self.assertFalse(converter.convert_rule('{{@@a@text}}{{java.get()}}', issues, 'demo.ruleBookInfo.kind'))
+
+    def test_multiline_chain_and_static_browser_header(self):
+        ua = 'Mozilla/5.0 (Windows NT 10.0) Chrome/123.0'
+        self.assertEqual(converter.parse_static_headers(ua), {'User-Agent': ua})
+        with self.assertRaises(converter.Unsupported):
+            converter.parse_static_headers(ua + '\r\nX: injected')
+        issues = []
+        rule = converter.convert_rule("@js:String(result)\n.trim()\n.replace(/a/g,'b')", issues, 'demo.name')
+        self.assertEqual(self.run_field_js(rule, ' aa '), 'bb')
+        self.assertFalse(issues)
+        self.assertFalse(converter.convert_rule('@js:result\n.eval()', issues, 'demo.name'))
+
+    def test_title_alias_is_limited_to_content_patterns(self):
+        issues = []
+        rule = converter.convert_rule('p@text##{{title}}', issues, 'demo.ruleContent.content')
+        self.assertEqual(rule, converter.convert_rule('p@text##{{chapter.title}}', issues, 'demo.ruleContent.content'))
+        self.assertFalse(issues)
+        self.assertFalse(converter.convert_rule('p@text##{{title}}', issues, 'demo.name'))
+
     def test_search_options_are_split_after_nested_template(self):
         template = '{{java.get(source.getKey(), {}).headers("Location")[0]}}/search/'
         raw = template + ',{"method":"POST","body":"searchkey={{key}}"}'
@@ -70,6 +119,69 @@ class ShuyuanConversionTest(unittest.TestCase):
         rule = '/book/{$.id},{}'
         self.assertEqual(converter.convert_rule(rule, issues, 'demo.ruleSearch.bookUrl'), '')
         self.assertEqual(len(issues), 1)
+
+    def test_response_url_and_escaped_literals(self):
+        issues = []
+        rule = converter.convert_rule(
+            r'''@js:decodeURI(baseUrl.split("/").pop()) + "\x2f\u4e66" + "baseUrl"''', issues, 'demo.name')
+        script = "const params={responseUrl:'https://example.org/a%20b'};" + rule[4:]
+        self.assertEqual(self.run_field_js('@js:' + script, ''), 'a b/书baseUrl')
+        capture = converter.convert_rule(r'''@js:let m=result.match(/id=(\d+)/); return '/'+m[1]''',
+                                         issues, 'demo.bookUrl')
+        self.assertEqual(self.run_field_js(capture, 'id=12'), '/12')
+        self.assertEqual(self.run_field_js(capture, 'none'), '')
+        self.assertFalse(issues)
+        for bad in (r'@js:"\x2z"', '@js:baseUrl.split("/").constructor()',
+                    r'@js:let m=result.match(/(x)/g); m[1]', '@js:result.slice(1);other()'):
+            self.assertFalse(converter.convert_rule(bad, issues, 'demo.name'))
+
+    def test_toc_bridge_filters_preview_and_stops(self):
+        src = {'bookSourceName': 'demo', 'ruleBookInfo': {'tocUrl': 'text.目录@href'},
+               'ruleToc': {'chapterList': 'li a', 'chapterName': 'text', 'chapterUrl': 'href'}}
+        issues = []
+        _, out = converter.convert_source(src, issues, toc_bridge=True)
+        self.assertFalse(issues)
+        cfg = out['chapterList']
+        doc = converter.etree.HTML('<a href="list.html">目录</a>')
+        self.assertEqual(doc.xpath(cfg['nextPageUrl']), ['list.html'])
+        code = cfg['JSParser'] + '''
+const cfg = {moreKeys: {maxPage: 2}};
+const run = (pageIndex, nextPageUrl) => functionName(cfg,
+  {pageIndex, responseUrl:'https://demo.org/book/1'}, {list:[1], nextPageUrl});
+for (const link of ['//other.org/toc', 'javascript:void(0)', '/book/1', '']) {
+  let rejected = false;
+  try { run(1, link); } catch (e) { rejected = true; }
+  if (!rejected) throw Error(link);
+}
+console.log(JSON.stringify([run(1,['list.html']),run(2,'list.html')]));'''
+        first, last = json.loads(subprocess.check_output(['node', '-e', code]))
+        self.assertEqual(first['list'], [])
+        self.assertEqual(first['nextPageUrl'], 'https://demo.org/book/list.html')
+        self.assertEqual(last['list'], [1])
+        self.assertNotIn('nextPageUrl', last)
+        src['ruleToc']['nextTocUrl'] = 'a.next@href'
+        _, out = converter.convert_source(src, issues, toc_bridge=True)
+        script = out['chapterList']['nextPageUrl'][4:]
+        code = '''const run = (pageIndex) => {
+const result = '', params = {pageIndex, nativeTool: {XPathParserWithSource: () => ({
+  queryWithXPath: xp => [{content: () => xp}]
+})}};
+''' + script + '''}; console.log(JSON.stringify([run(1),run(2)]));'''
+        paths = json.loads(subprocess.check_output(['node', '-e', code]))
+        self.assertEqual(paths, [cfg['nextPageUrl'], converter.rule_to_xpath('a.next@href')])
+        self.assertFalse(issues)
+
+    def test_single_page_links_use_response_url(self):
+        src = {'bookSourceName': 'demo', 'searchUrl': '/{{key}}',
+               'ruleSearch': {'bookList': 'body', 'name': 'h1@text'},
+               'ruleToc': {'chapterList': 'body', 'chapterName': 'h1@text'},
+               'ruleContent': {'content': 'p@text'}}
+        _, out = converter.convert_source(src, [])
+        for action, field in [('searchBook', 'detailUrl'), ('chapterList', 'url')]:
+            self.assertIn('params.responseUrl', out[action][field])
+        src['ruleToc']['chapterList'] = 'li'
+        _, out = converter.convert_source(src, [])
+        self.assertNotIn('url', out['chapterList'])
 
     def test_toc_request_rewrites_detail_url_without_reading_html(self):
         for rule, expected in (
@@ -321,6 +433,122 @@ class ShuyuanConversionTest(unittest.TestCase):
         self.assertIn('/toc', result['chapterList']['requestInfo'])
         converter.convert_source(source, issues, toc_overrides={'https://other.org': 'baseUrl'})
         self.assertEqual(len(issues), 1)
+
+    def test_cuoceng_mobile_direct_catalog_precedes_bridge(self):
+        host = 'https://m.cuoceng.com'
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': host,
+               'ruleBookInfo': {'tocUrl': 'text.查看全部章节@href'},
+               'ruleToc': {'chapterList': '#allchapter dd a[title]', 'chapterName': '@text',
+                           'chapterUrl': '@href', 'nextTocUrl': '#linkNext@href'}}
+        issues = []
+        _, out = converter.convert_source(src, issues, toc_bridge=True)
+        self.assertFalse(issues)
+        cfg = out['chapterList']
+        self.assertNotIn('JSParser', cfg)
+        self.assertEqual(self.run_field_js(cfg['requestInfo'], host + '/book/a-1.html'),
+                         host + '/book/chapter/a-1.html')
+        doc = converter.etree.HTML('<div id="allchapter"><dl><dd><a title="A" href="/1">A</a></dd>'
+                                   '<dd><a href="/other">Other</a></dd></dl></div><a id="linkNext" href="/2">Next</a>')
+        self.assertEqual([a.text for a in doc.xpath(cfg['list'])], ['A'])
+        self.assertEqual(doc.xpath(cfg['nextPageUrl']), ['/2'])
+
+    def test_separate_catalog_pages(self):
+        for host, toc, chapters, detail, catalog in (
+            ('https://m.cuoceng.org', 'id.allchapter@tag.a.3@href', 'id.allchapter@tag.dl@tag.dd@tag.a',
+             '/book/abc-123.html?from=search', '/book/chapter/abc-123.html'),
+            ('https://m.powenwu16.com', 'text.查看完整目录@href', '.directoryArea p!0@a',
+             '/58_58892/', '/58_58892/all.html'),
+        ):
+            with self.subTest(host=host):
+                source = {'bookSourceName': 'demo', 'bookSourceUrl': host + '/',
+                          'ruleBookInfo': {'tocUrl': toc}, 'ruleToc': {'chapterList': chapters}}
+                issues = []
+                _, result = converter.convert_source(source, issues)
+                self.assertEqual(issues, [])
+                request = result['chapterList']['requestInfo']
+                self.assertEqual(self.run_field_js(request, host + detail), host + catalog)
+                source['ruleToc']['chapterList'] = 'ul@li'
+                converter.convert_source(source, issues)
+                self.assertTrue(any('ruleBookInfo.tocUrl' in issue for issue in issues))
+
+    def test_wcshuba_detail_without_metadata(self):
+        host = 'https://www.wcshuba.com'
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': host,
+               'ruleSearch': {'bookList': '.content > dl', 'bookUrl': 'dt.cover-wrapper a@href'},
+               'ruleBookInfo': {'tocUrl': '.bookchaptermore@href'}}
+        issues = []
+        _, out = converter.convert_source(src, issues, toc_bridge=True)
+        self.assertFalse(issues)
+        doc = converter.etree.HTML('''<meta property="og:image" content="cover.webp">
+            <h1 class="hero-title">Book</h1><div class="hero-sub">
+            <span><a href="/sort/1/">Genre</a></span><span><a href="/author/a/">Writer</a></span>
+            <span>12万字</span></div><div class="intro-box"><p>Intro</p></div>
+            <ul class="chap-grid"><li><a>New</a></li><li><a>Old</a></li></ul>
+            <a href="/author/b/">Other</a>''')
+        for key, expected in {'bookName': 'Book', 'cover': 'cover.webp', 'author': 'Writer',
+                              'cat': 'Genre', 'wordCount': '12万字', 'desc': 'Intro', 'lastChapterTitle': 'New'}.items():
+            path = out['bookDetail'][key].partition('||@js:')[0]
+            self.assertEqual(doc.xpath(f'string({path})'), expected, key)
+        self.assertEqual(self.run_field_js(out['chapterList']['requestInfo'], host + '/book/1.html'),
+                         host + '/chapterlist/1.html')
+
+    def test_wcshuba_content_requires_rendered_paragraphs(self):
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.wcshuba.com',
+               'ruleSearch': {'bookList': '.content > dl', 'bookUrl': 'dt.cover-wrapper a@href'},
+               'ruleContent': {'content': '.content@html'}}
+        issues = []
+        _, out = converter.convert_source(src, issues)
+        self.assertFalse(issues)
+        cfg = out['chapterContent']
+        request = self.run_field_js('@js:const config = {};' + cfg['requestInfo'][4:], '/read/1/2.html')
+        self.assertEqual(request, {'url': '/read/1/2.html', 'webView': True})
+        doc = converter.etree.HTML('''<div id="booktxt"><div><noscript><p>Enable JS</p></noscript></div>
+            <p>A</p><p>B</p></div><p>Footer</p>''')
+        self.assertEqual([p.text for p in doc.xpath(cfg['content'])], ['A', 'B'])
+        src.update(bookSourceUrl='https://example.org', _content_webview=True)
+        _, other = converter.convert_source(src, [])
+        self.assertNotIn('requestInfo', other['chapterContent'])
+
+    def test_wcshuba_partial_catalog_only_uses_real_links(self):
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.wcshuba.com',
+               'ruleSearch': {'bookList': '.content > dl', 'bookUrl': 'dt.cover-wrapper a@href'},
+               'ruleBookInfo': {'tocUrl': '.bookchaptermore@href'},
+               'ruleToc': {'chapterList': '.bookchapter>ul>li', 'chapterUrl': 'a@href',
+                           'nextTocUrl': 'a:contains(下一页)@href'}, 'ruleContent': {'content': '.content@html'}}
+        issues, notes = [], []
+        _, out = converter.convert_source(src, issues, notes=notes, toc_bridge=True)
+        self.assertFalse(issues)
+        self.assertIn('非完整目录', ''.join(notes))
+        cfg = out['chapterList']
+        self.assertNotIn('requestInfo', cfg)
+        self.assertNotIn('nextPageUrl', cfg)
+        doc = converter.etree.HTML('''<div class="hero-actions"><a href="/read/1/1.html">Start</a>
+            <a href="/chapterlist/1.html">All</a></div><ul class="chap-grid">
+            <li><a href="/read/1/2.html">New</a></li><li><a href="javascript:;">Skip</a></li>
+            <li><a href="/read/1/1.html">Duplicate</a></li></ul><a href="/read/2/1.html">Other</a>''')
+        rows = [converter.etree.ElementTree(a) for a in doc.xpath(cfg['list'])]
+        self.assertEqual([r.xpath(cfg['url'])[0] for r in rows], ['/read/1/1.html', '/read/1/2.html'])
+        self.assertEqual([r.xpath(cfg['title'])[0].text for r in rows], ['Start', 'New'])
+
+    def test_wcshuba_search_cards(self):
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.wcshuba.com',
+               'ruleSearch': {'bookList': '.content > dl', 'bookUrl': 'dt.cover-wrapper a@href'}}
+        issues = []
+        _, out = converter.convert_source(src, issues)
+        self.assertFalse(issues)
+        cfg = out['searchBook']
+        doc = converter.etree.HTML('''<article class="book-item">outside</article>
+            <div class="book-grid"><article class="book-item">
+            <a class="book-cover"><img src="cover.webp"></a>
+            <h2 class="book-name"><a href="/book/1.html">Book</a></h2>
+            <p class="book-desc">Description</p><div class="book-foot"><a>Author</a></div>
+            </article></div>''')
+        row, = doc.xpath(cfg['list'])
+        card = converter.etree.ElementTree(row)
+        for field, expected in {'bookName': 'Book', 'detailUrl': '/book/1.html', 'author': 'Author',
+                                'desc': 'Description', 'cover': 'cover.webp'}.items():
+            xpath = cfg[field].partition('||@js:')[0]
+            self.assertEqual(card.xpath(f'string({xpath})'), expected)
 
     def test_libahao_uses_full_catalog_only(self):
         source = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://m.libahao.com',

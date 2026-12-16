@@ -1,5 +1,84 @@
 [
   {
+    "hosts": ["https://www.wcshuba.com"],
+    "match": {"ruleSearch": {"bookList": ".content > dl", "bookUrl": "dt.cover-wrapper a@href"}},
+    "replace": {"ruleSearch": {
+      "bookList": ".book-grid > article.book-item",
+      "name": "h2.book-name a@text",
+      "bookUrl": "h2.book-name a@href",
+      "author": ".book-foot a@text",
+      "intro": "p.book-desc@text",
+      "coverUrl": "a.book-cover img@src"
+    }},
+    "optional": [
+      {
+        "match": {"ruleBookInfo": {"tocUrl": ".bookchaptermore@href", "name": null, "intro": null}},
+        "replace": {"ruleBookInfo": {
+          "name": "h1.hero-title@text",
+          "author": ".hero-sub a[href^='/author/']@text",
+          "kind": ".hero-sub a[href^='/sort/']@text",
+          "wordCount": "//div[contains(concat(' ',normalize-space(@class),' '),' hero-sub ')]/span[not(*) and contains(.,'字')]",
+          "intro": ".intro-box@text",
+          "coverUrl": "meta[property=\"og:image\"]@content",
+          "lastChapter": "ul.chap-grid li:first-child a@text",
+          "tocUrl": "@js:baseUrl.replace('/book/', '/chapterlist/')"
+        }}
+      },
+      {
+        "match": {
+          "ruleBookInfo": {"tocUrl": ".bookchaptermore@href"},
+          "ruleToc": {"chapterList": ".bookchapter>ul>li", "chapterUrl": "a@href", "nextTocUrl": "a:contains(下一页)@href"}
+        },
+        "replace": {
+          "ruleBookInfo": {"tocUrl": "baseUrl"},
+          "ruleToc": {
+            "chapterList": "//a[starts-with(@href,'/read/') and (parent::div[contains(concat(' ',normalize-space(@class),' '),' hero-actions ')] or parent::li/parent::ul[contains(concat(' ',normalize-space(@class),' '),' chap-grid ')]) and not(@href=preceding::a[parent::div[contains(concat(' ',normalize-space(@class),' '),' hero-actions ')]]/@href)]",
+            "chapterName": "text",
+            "chapterUrl": "href",
+            "nextTocUrl": ""
+          }
+        },
+        "note": "仅含详情页的开始阅读及最新章节（新到旧），非完整目录"
+      },
+      {
+        "match": {"ruleContent": {"content": ".content@html"}},
+        "contentWebView": true,
+        "note": "正文需 WebView 执行页面脚本后读取 #booktxt 下的段落",
+        "replace": {"ruleContent": {"content": "//div[@id='booktxt']/p"}}
+      }
+    ]
+  },
+  {
+    "hosts": ["https://m.cuoceng.com"],
+    "match": {
+      "ruleBookInfo": {"tocUrl": "text.查看全部章节@href"},
+      "ruleToc": {"chapterList": "#allchapter dd a[title]"}
+    },
+    "replace": {"ruleBookInfo": {
+      "tocUrl": "@js:const m = baseUrl.match(/\\/book\\/([\\w-]+\\.html)(?:[?#].*)?$/); return 'https://m.cuoceng.com/book/chapter/' + m[1]"
+    }}
+  },
+  {
+    "hosts": ["https://m.cuoceng.org"],
+    "match": {
+      "ruleBookInfo": {"tocUrl": "id.allchapter@tag.a.3@href"},
+      "ruleToc": {"chapterList": "id.allchapter@tag.dl@tag.dd@tag.a"}
+    },
+    "replace": {"ruleBookInfo": {
+      "tocUrl": "@js:const m = baseUrl.match(/\\/book\\/([\\w-]+\\.html)(?:[?#].*)?$/); return 'https://m.cuoceng.org/book/chapter/' + m[1]"
+    }}
+  },
+  {
+    "hosts": ["https://m.powenwu16.com"],
+    "match": {
+      "ruleBookInfo": {"tocUrl": "text.查看完整目录@href"},
+      "ruleToc": {"chapterList": ".directoryArea p!0@a"}
+    },
+    "replace": {"ruleBookInfo": {
+      "tocUrl": "@js:const m = baseUrl.match(/\\/(\\d+_\\d+)\\/?(?:[?#].*)?$/); return 'https://m.powenwu16.com/' + m[1] + '/all.html'"
+    }}
+  },
+  {
     "hosts": ["https://m.libahao.com", "https://m.libahao2.com"],
     "match": {
       "ruleBookInfo": {"tocUrl": "[property=\"og:novel:read_url\"]@content"},

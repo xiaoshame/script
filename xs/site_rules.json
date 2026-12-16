@@ -1,0 +1,26 @@
+[
+  {
+    "hosts": ["https://m.libahao.com", "https://m.libahao2.com"],
+    "match": {
+      "ruleBookInfo": {"tocUrl": "[property=\"og:novel:read_url\"]@content"},
+      "ruleToc": {"chapterList": ".chapter-list.1@a"}
+    },
+    "replace": {
+      "ruleBookInfo": {"tocUrl": "baseUrl"},
+      "ruleToc": {"chapterList": "id.catalog@tag.ol@tag.a"}
+    },
+    "optional": [
+      {
+        "match": {"ruleSearch": {"bookList": ".book-item"}},
+        "replace": {"ruleSearch": {
+          "bookList": "a.m-book-row", "name": ".m-book-title@text",
+          "author": ".m-book-meta@text##\\s*·.*", "intro": ".m-book-description@text"
+        }}
+      },
+      {
+        "match": {"ruleBookInfo": {"lastChapter": "[property~=las?test_chapter_name]@content"}},
+        "replace": {"ruleBookInfo": {"lastChapter": "[property=\"og:novel:lastest_chapter_name\"]@content"}}
+      }
+    ]
+  }
+]

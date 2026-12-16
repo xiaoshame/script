@@ -1,5 +1,24 @@
 [
   {
+    "hosts": ["https://www.xiaoxiaoshuo8.com"],
+    "match": {"ruleSearch": {"bookList": "div.hot_sale", "bookUrl": "a@href"}},
+    "webView": {"searchBook": false},
+    "replace": {"ruleSearch": {
+      "author": "p.author.0@text##^.*?作者：\\s*",
+      "kind": "p.author.0@text##\\s*\\|.*",
+      "lastChapter": "p.author.1@text##^.*?更新：\\s*",
+      "wordCount": ""
+    }}
+  },
+  {
+    "hosts": ["https://www.x23us.us"],
+    "match": {"ruleBookInfo": {"intro": "name.description@content", "name": "[property=\"og:novel:book_name\"]@content"}},
+    "webView": {"bookDetail": false},
+    "replace": {"ruleBookInfo": {
+      "intro": "meta[property=\"og:description\"]@content||meta[name=\"description\"]@content"
+    }}
+  },
+  {
     "hosts": ["https://www.wcshuba.com"],
     "match": {"ruleSearch": {"bookList": ".content > dl", "bookUrl": "dt.cover-wrapper a@href"}},
     "replace": {"ruleSearch": {
@@ -42,8 +61,7 @@
       },
       {
         "match": {"ruleContent": {"content": ".content@html"}},
-        "contentWebView": true,
-        "note": "正文需 WebView 执行页面脚本后读取 #booktxt 下的段落",
+        "webView": {"chapterContent": true},
         "replace": {"ruleContent": {"content": "//div[@id='booktxt']/p"}}
       }
     ]

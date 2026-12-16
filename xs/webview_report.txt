@@ -1,0 +1,67 @@
+[跳过] 七猫官方（优+++）.ruleBookInfo: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 蓝批小说（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 蓝批小说（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 哔哩轻说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 轻之文库（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[导出] 白羽轻说（优+++）.searchBook: WebView (原生，延迟 0s)
+[跳过] 可乐小说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 可乐小说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 可乐小说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[导出] 无错小说（优+++）.chapterContent: 节点/字符 0/0 → 70/2281，建议 WebView
+[导出] 无错小说（优+++）.chapterContent: WebView (站点，延迟 0s)
+[跳过] 安分短文（优+++）.searchBook: WebView (原生，延迟 0s)
+[跳过] 安分短文（优+++）.bookDetail: WebView (原生，延迟 0s)
+[跳过] 安分短文（优+++）.chapterContent: WebView (原生，延迟 0s)
+[跳过] 安分短文（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 二八看书（优++）.ruleSearch: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 沱书文存（优++）.searchBook: WebView (原生，延迟 0s)
+[导出] 顶点小说（优++）.bookDetail: WebView (原生，延迟 0s)
+[跳过] 小说网吧（优+）.searchBook: WebView (原生，延迟 0s)
+[跳过] 黄易天地（优+）.searchBook: WebView (原生，延迟 0s)
+[跳过] 黄易天地（优+）.bookDetail: WebView (原生，延迟 0s)
+[跳过] 黄易天地（优+）.chapterContent: WebView (原生，延迟 0s)
+[跳过] ️达文小说（优+）.chapterList: WebView (原生，延迟 0s)
+[跳过] 抖书小说（优+）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[导出] 思路客子（优+）.chapterContent: WebView (原生，延迟 0s)
+[跳过] 七百小说（优+）.searchBook: WebView (原生，延迟 0s)
+[跳过] 大美书网（优）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 存档书库（优）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 奇漫屋子（优+++）.ruleSearch: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 奇漫屋子（优+++）.ruleBookInfo: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 奇漫屋子（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 毒牙漫画（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[导出] 滴答漫画（优++）.chapterContent: WebView (原生，延迟 0s)
+[跳过] 爱看影视（优++）.chapterList: WebView (原生，延迟 0s)
+[跳过] 艾格动漫（优）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 听友在线（优++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 猫耳听书（优+）.bookDetail: WebView (原生，延迟 0s)
+[跳过] 猫耳听书（优+）.bookDetail: WebView (原生，延迟 0s)
+[跳过] 微博内容（优+）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 微博内容（优+）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 微博评论（优+）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 青花鱼评（优）.ruleBookInfo: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 青花鱼评（优）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 通用书源（写）.ruleBookInfo: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 通用书源（写）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 通用书源（写）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 霸王游戏（优）.searchBook: WebView (原生，延迟 0s)
+[跳过] 霸王街机（优）.searchBook: WebView (原生，延迟 0s)
+[跳过] 盒子游戏（优）.searchBook: WebView (原生，延迟 0s)
+[跳过] 起点中文（优+++）.searchBook: WebView (原生，延迟 0s)
+[跳过] 起点中文（优++）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 起点中文（优++）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[导出] 刺猬猫猫（优++）.chapterContent: WebView (原生，延迟 0s)
+[跳过] 刺猬猫猫（优++）.chapterContent: WebView (原生，延迟 0s)
+[导出] 刺猬猫猫（优++） (2).chapterContent: WebView (原生，延迟 0s)
+[跳过] 书旗小说（优+）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[导出] 纵横中文（优+）.searchBook: WebView (原生，延迟 0s)
+[跳过] 咪咕阅读（优+）.chapterContent: WebView (原生，延迟 0s)
+[跳过] 咪咕阅读（优+）.ruleSearch: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 宜搜小说（优+）.ruleToc: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 十七中文（优+）.ruleSearch: 含浏览器依赖，需核验；未移植原脚本
+[跳过] 掌阅小说（优+）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
+[导出] 栀子欢文（优+）.chapterContent: WebView (原生，延迟 0s)
+[导出] 栀子欢文（优+） (2).chapterContent: WebView (原生，延迟 0s)
+[导出] 栀子欢文（优+） (3).chapterContent: WebView (原生，延迟 0s)
+[跳过] 猫九小说（优）.chapterContent: WebView (原生，延迟 0s)
+[导出] 猫九小说（优）.chapterContent: WebView (原生，延迟 0s)

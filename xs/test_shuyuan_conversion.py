@@ -84,8 +84,82 @@ class ShuyuanConversionTest(unittest.TestCase):
         self.assertEqual(request['httpParams'], {'k': 'a & b'})
         self.assertIs(request['POST'], True)
 
+    def test_native_webview_options_move_to_destination_and_keep_post(self):
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://example.org',
+               'searchUrl': '/s,{"method":"POST","body":"q={{key}}","webView":true}',
+               'ruleSearch': {'bookUrl': "a@href##$##,{'webView': true}"},
+               'ruleBookInfo': {'tocUrl': '''<js>baseUrl+',{"webView":true}'</js>'''},
+               'ruleToc': {'chapterUrl': '''a@href<js>String(result)+',{"webView":true}'</js>'''}}
+        issues = []
+        _, out = converter.convert_source(src, issues, webview_delay=3)
+        self.assertFalse(issues)
+        for stage in converter.WEBVIEW_STAGES:
+            code = out[stage]['requestInfo'][4:]
+            req = self.run_field_js('@js:const config={httpHeaders:{A:"B"}},params={keyWord:"a & b"};' + code, 'detail')
+            self.assertTrue(req['webView'])
+            self.assertEqual(req['webViewJsDelay'], 3)
+            self.assertEqual(req['httpHeaders'], {'A': 'B'})
+            if stage == 'searchBook':
+                self.assertTrue(req['POST'])
+                self.assertEqual(req['httpParams'], {'q': 'a & b'})
+                self.assertEqual(req['url'], 'https://example.org/s')
+        self.assertEqual(out['chapterList']['url'], '//a/@href')
+        self.assertNotIn('webView', out['searchBook']['detailUrl'])
+        converter.convert_source(src, issues, webview='off')
+        self.assertTrue(issues)
+
+    def test_webview_modes_preserve_toc_rewrite(self):
+        src = {'bookSourceName': 'demo', 'ruleBookInfo': {'tocUrl': '{{baseUrl}}/toc'}}
+        for mode in ('content', 'all', 'off'):
+            issues = []
+            _, out = converter.convert_source(src, issues, webview=mode)
+            self.assertFalse(issues)
+            enabled = {stage for stage in converter.WEBVIEW_STAGES if 'webView' in out[stage].get('requestInfo', '')}
+            self.assertEqual(enabled, {'all': set(converter.WEBVIEW_STAGES), 'off': set(),
+                                       'content': {'chapterContent'}}[mode])
+            if mode == 'all':
+                script = out['chapterList']['requestInfo'][4:]
+                self.assertEqual(self.run_field_js('@js:const config={};' + script, 'book')['url'], 'book/toc')
+
+    def test_scoped_templates_and_static_aliases(self):
+        issues = []
+        src = {'bookSourceName': 'demo', 'ruleBookInfo': {'init': '.main',
+               'intro': '{{@@h1@text}} / {{@b@title}}##old##new'}}
+        _, out = converter.convert_source(src, issues, keep_desc_quotes=True)
+        path, js = out['bookDetail']['desc'].split('||@js:')
+        doc = converter.etree.HTML('<h1>outside</h1><div class="main"><h1>old</h1><b title="B"></b></div>')
+        self.assertEqual(self.run_field_js('@js:' + js, doc.xpath(path)), 'new / B')
+        src['ruleBookInfo'] = {'init': '''@put:{"a":"@get:{b}",b:'h1@text'}''', 'name': '@get:{a}'}
+        _, out = converter.convert_source(src, issues)
+        self.assertEqual(out['bookDetail']['bookName'], '//h1')
+        src['ruleBookInfo'] = {'init': '$.data', 'name': '$.title'}
+        _, out = converter.convert_source(src, issues)
+        self.assertEqual(out['bookDetail']['bookName'], '$.data.title')
+        self.assertFalse(issues)
+        with self.assertRaises(converter.Unsupported):
+            converter.expand_get('@get:{a}', {'a': '@get:{a}'})
+
+    def test_webview_probe_ignores_noscript_and_static_pages(self):
+        from unittest.mock import patch
+        if __package__:
+            from . import webview_probe as probe
+        else:
+            import webview_probe as probe
+        host = 'https://example.org'
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': host, 'ruleContent': {'content': 'id.body@text'}}
+        raw = '<div id="body"><noscript>enable JS</noscript></div>'
+        dom = '<div id="body">' + 'x'*50 + '</div>'
+        for static in (True, False):
+            log = []
+            with patch.object(probe, 'check_url'), patch.object(probe, 'load_pages', return_value=[dom if static else raw, dom]):
+                _, out = converter.convert_source(src, [], probes={host: {'chapterContent': host + '/1'}}, webview_log=log)
+            self.assertEqual('requestInfo' in out['chapterContent'], not static)
+            self.assertTrue(log)
+        with self.assertRaises(ValueError):
+            probe.check_url(host, 'https://other.org/1')
+
     def test_unsupported_search_request_does_not_fall_back_to_get(self):
-        for raw in ('/search,\n{"method":}', '/search,{"webView":true}',
+        for raw in ('/search,\n{"method":}', '/search,{"webView":true,"webJs":"other()"}',
                     '/search,{"method":"POST","body":"key={{makeKey()}}"}',
                     '/search?q={{key}broken'):
             with self.subTest(raw=raw):
@@ -470,6 +544,40 @@ const result = '', params = {pageIndex, nativeTool: {XPathParserWithSource: () =
                 source['ruleToc']['chapterList'] = 'ul@li'
                 converter.convert_source(source, issues)
                 self.assertTrue(any('ruleBookInfo.tocUrl' in issue for issue in issues))
+
+    def test_baiyu_static_post_and_result_fields(self):
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.xiaoxiaoshuo8.com',
+               'searchUrl': 'https://m.xiaoxiaoshuo8.com/s.php,{"method":"POST","body":"keyword={{key}}&t=1","webView":true}',
+               'ruleSearch': {'bookList': 'div.hot_sale', 'bookUrl': 'a@href', 'name': 'p.title@text'}}
+        issues = []
+        _, out = converter.convert_source(src, issues)
+        self.assertFalse(issues)
+        cfg = out['searchBook']
+        req = self.run_field_js('@js:const config={},params={keyWord:"a & b"};' + cfg['requestInfo'][4:], '')
+        self.assertTrue(req['POST'])
+        self.assertNotIn('webView', req)
+        self.assertEqual(req['httpParams'], {'keyword': 'a & b', 't': '1'})
+        doc = converter.etree.HTML('<div class="hot_sale extra"><a href="/0_1/"><p class="title">A</p>'
+                                   '<p class="author">类型 | 作者：甲</p><p class="author">连载 | 更新：B</p></a></div>')
+        row, = doc.xpath(cfg['list'])
+        for key, expected in [('author', '甲'), ('cat', '类型'), ('lastChapterTitle', 'B')]:
+            path, script = cfg[key].split('||@js:')
+            self.assertEqual(self.run_field_js('@js:' + script, row.xpath('string(' + path + ')')), expected)
+        self.assertEqual(converter.etree.HTML('<div class="tips">无搜索结果！</div>').xpath(cfg['list']), [])
+
+    def test_dingdian_head_only_description(self):
+        src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.x23us.us',
+               'ruleSearch': {'bookUrl': 'a@href##$##,{"webView":true}'},
+               'ruleBookInfo': {'name': '[property="og:novel:book_name"]@content', 'intro': 'name.description@content'}}
+        issues = []
+        _, out = converter.convert_source(src, issues)
+        self.assertFalse(issues)
+        cfg = out['bookDetail']
+        self.assertNotIn('requestInfo', cfg)
+        path = cfg['desc'].partition('||@js:')[0]
+        for extra, expected in [('', 'fallback'), ('<meta property="og:description" content="main">', 'main')]:
+            doc = converter.etree.HTML('<head><meta name="description" content="fallback">' + extra + '</head>')
+            self.assertEqual(doc.xpath(path), [expected])
 
     def test_wcshuba_detail_without_metadata(self):
         host = 'https://www.wcshuba.com'

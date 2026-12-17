@@ -545,7 +545,74 @@ const result = '', params = {pageIndex, nativeTool: {XPathParserWithSource: () =
                 converter.convert_source(source, issues)
                 self.assertTrue(any('ruleBookInfo.tocUrl' in issue for issue in issues))
 
-    def test_baiyu_static_post_and_result_fields(self):
+    def test_generic_selectors_and_detail_fallbacks(self):
+        doc = converter.etree.HTML('<meta property="og:title" content="Fallback">'
+                                   '<meta name="description" content="Description">'
+                                   '<meta property="og:novel:lastest_chapter_name" content="Latest">'
+                                   '<div class="odd"><a>A</a><a>B</a></div><h1>Original</h1>')
+        for rule, expected in [('class.odd.tag.a.1@text', 'B'), ('name.description@content', 'Description'),
+                               ('property.og:title@content', 'Fallback'),
+                               ('[property~=las?test_chapter_name]@content', 'Latest')]:
+            self.assertEqual(doc.xpath('string(' + converter.rule_to_xpath(rule) + ')'), expected)
+        _, out = converter.convert_source({'ruleBookInfo': {'name': 'h1@text', 'intro': '.missing@text'}}, [])
+        cfg = out['bookDetail']
+        self.assertEqual([e.text for e in doc.xpath(cfg['bookName'])], ['Original'])
+        self.assertEqual(doc.xpath(cfg['desc'].split('||')[0]), ['Description'])
+        self.assertEqual(doc.xpath(cfg['lastChapterTitle']), ['Latest'])
+        doc.find('.//h1').text = '  '
+        self.assertEqual(doc.xpath(cfg['bookName']), ['Fallback'])
+
+    def test_sample_verified_search_and_form_decoding(self):
+        host = 'https://example.org'
+        src = {'bookSourceUrl': host, 'searchUrl': '/s,{"method":"POST","body":"q={{key}}&type=a%26b+c"}',
+               'ruleSearch': {'bookList': 'li', 'name': 'a@text', 'bookUrl': 'a@href'}}
+        samples = {'searchRequest': {'url': host + '/s', 'params': {'q': '{{key}}', 'type': 'a&b c'}}}
+        html = '<ul><li><a href="/1">A</a></li><li><a href="/2">B</a></li></ul>'
+        samples['searchPost'] = converter.etree.HTML(html)
+        for other, post in [(html, False), (html.replace('/2', '/3'), True), ('<p>empty</p>', True)]:
+            samples['searchGet'] = converter.etree.HTML(other)
+            _, out = converter.convert_source(src, [], samples={host: samples})
+            js = out['searchBook']['requestInfo']
+            req = self.run_field_js('@js:const config={}, params={keyWord:"a+b"};' + js[4:], '')
+            self.assertEqual(bool(req.get('POST')), post)
+            if post:
+                self.assertEqual(req['httpParams'], {'q': 'a+b', 'type': 'a&b c'})
+            else:
+                self.assertEqual(req['url'], host + '/s?q=a%2Bb&type=a%26b%20c')
+
+    def test_sample_template_and_verified_catalog_on_unknown_host(self):
+        host = 'https://mirror.example.org'
+        samples = {'searchBook': converter.etree.HTML('<table><tr id="nr"><td class="odd"><a href="/book/1/">A</a></td>'
+                   '<td class="even"><a>Latest</a></td><td class="odd">Writer</td></tr></table>'),
+                   'detailUrl': host + '/book/1/', 'bookDetail': converter.etree.HTML('<a id="toc" href="/chapterlist/1/">All</a>'),
+                   'chapterList': converter.etree.HTML('<ul><li><a href="1.html">First</a></li></ul>')}
+        src = {'bookSourceUrl': host, 'ruleSearch': {'name': '.obsolete@text', 'bookUrl': 'a@href'},
+               'ruleBookInfo': {'tocUrl': 'id.toc@href'}, 'ruleToc': {'chapterList': 'li'}}
+        issues = []
+        _, out = converter.convert_source(src, issues, samples={host: samples})
+        self.assertFalse(issues)
+        self.assertEqual(samples['searchBook'].xpath('string(' + out['searchBook']['author'] + ')'), 'Writer')
+        self.assertEqual(self.run_field_js(out['chapterList']['requestInfo'], host + '/book/2/'), host + '/chapterlist/2/')
+        samples['bookDetail'] = converter.etree.HTML('<a id="toc" href="https://other.org/chapterlist/1/">All</a>')
+        converter.convert_source(src, issues, samples={host: samples})
+        self.assertTrue(any('tocUrl' in i for i in issues))
+
+    def test_webview_static_override_and_inconclusive_samples(self):
+        from unittest.mock import patch
+        if __package__:
+            from . import webview_probe as probe
+        else:
+            import webview_probe as probe
+        host = 'https://example.org'
+        src = {'bookSourceUrl': host, 'searchUrl': '/s,{"webView":true}', 'ruleSearch': {'bookList': 'li'}}
+        for raw, dom, enabled in [('<li>A</li>', '<p>error</p>', False), ('<p>empty</p>', '<p>empty</p>', True)]:
+            issues = []
+            with patch.object(probe, 'check_url'), patch.object(probe, 'load_pages', return_value=[raw, dom]):
+                _, out = converter.convert_source(src, issues, probes={host: {'searchBook': host + '/s'}})
+            self.assertFalse(issues)
+            self.assertEqual('webView' in out['searchBook']['requestInfo'], enabled)
+
+    def test_baiyu_search_query_and_result_fields(self):
         src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.xiaoxiaoshuo8.com',
                'searchUrl': 'https://m.xiaoxiaoshuo8.com/s.php,{"method":"POST","body":"keyword={{key}}&t=1","webView":true}',
                'ruleSearch': {'bookList': 'div.hot_sale', 'bookUrl': 'a@href', 'name': 'p.title@text'}}
@@ -553,17 +620,46 @@ const result = '', params = {pageIndex, nativeTool: {XPathParserWithSource: () =
         _, out = converter.convert_source(src, issues)
         self.assertFalse(issues)
         cfg = out['searchBook']
-        req = self.run_field_js('@js:const config={},params={keyWord:"a & b"};' + cfg['requestInfo'][4:], '')
-        self.assertTrue(req['POST'])
+        req = self.run_field_js('@js:const config={},params={keyWord:"银龙 & b"};' + cfg['requestInfo'][4:], '')
+        self.assertNotIn('POST', req)
         self.assertNotIn('webView', req)
-        self.assertEqual(req['httpParams'], {'keyword': 'a & b', 't': '1'})
+        self.assertNotIn('httpParams', req)
+        self.assertEqual(req['url'], 'https://m.xiaoxiaoshuo8.com/s.php?keyword=%E9%93%B6%E9%BE%99%20%26%20b&t=1')
+        src['searchUrl'] = src['searchUrl'].replace('t=1', 't=2')
+        _, other = converter.convert_source(src, issues)
+        self.assertIn('"POST": true', other['searchBook']['requestInfo'])
         doc = converter.etree.HTML('<div class="hot_sale extra"><a href="/0_1/"><p class="title">A</p>'
                                    '<p class="author">类型 | 作者：甲</p><p class="author">连载 | 更新：B</p></a></div>')
         row, = doc.xpath(cfg['list'])
         for key, expected in [('author', '甲'), ('cat', '类型'), ('lastChapterTitle', 'B')]:
             path, script = cfg[key].split('||@js:')
             self.assertEqual(self.run_field_js('@js:' + script, row.xpath('string(' + path + ')')), expected)
-        self.assertEqual(converter.etree.HTML('<div class="tips">无搜索结果！</div>').xpath(cfg['list']), [])
+        empty = converter.etree.HTML('<div class="recommend mybook"><div class="tips">无搜索结果！</div></div>')
+        self.assertEqual(empty.xpath(cfg['list']), [])
+
+    def test_dingdian_search_and_detail(self):
+        src = {'bookSourceUrl': 'https://www.x23us.us',
+               'ruleSearch': {'bookList': 'id.nr', 'name': 'class.odd.tag.a.0@text',
+                              'author': 'class.odd.tag.a.1@text'},
+               'ruleBookInfo': {'name': '[property="og:novel:book_name"]@content', 'intro': 'name.description@content'}}
+        issues = []
+        _, out = converter.convert_source(src, issues)
+        self.assertFalse(issues)
+        row = converter.etree.HTML('<tr id="nr"><td class="odd"><a>都市雄杰</a></td>'
+                                   '<td class="even"><a>更新</a></td><td class="odd">喜欢果冻</td></tr>')
+        doc = converter.etree.HTML('<div id="info"><h1>都市雄杰</h1>'
+                                   '<p>作者：<a href="/modules/article/authorarticle.php?author=喜欢果冻">喜欢果冻</a></p>'
+                                   '<p>最新：<a href="32806314.html" title="最新章节">第六二七章 还是老子的外孙乖</a></p>'
+                                   '<div id="intro">&nbsp;&nbsp;简介   </div></div>')
+        cfg = out['bookDetail']
+        for field, expected in [('bookName', '都市雄杰'), ('author', '喜欢果冻')]:
+            self.assertEqual(row.xpath('string(' + out['searchBook'][field] + ')'), expected)
+            self.assertEqual(doc.xpath('string(' + cfg[field] + ')'), expected)
+        self.assertEqual(doc.xpath('string(' + cfg['lastChapterTitle'] + ')'), '第六二七章 还是老子的外孙乖')
+        path, script = cfg['desc'].split('||@js:')
+        text = doc.xpath('string(' + path + ')')
+        self.assertTrue(text.strip())
+        self.assertEqual(self.run_field_js('@js:' + script, text), text.strip())
 
     def test_dingdian_head_only_description(self):
         src = {'bookSourceName': 'demo', 'bookSourceUrl': 'https://www.x23us.us',

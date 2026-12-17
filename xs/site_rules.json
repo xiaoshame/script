@@ -3,6 +3,7 @@
     "hosts": ["https://www.xiaoxiaoshuo8.com"],
     "match": {"ruleSearch": {"bookList": "div.hot_sale", "bookUrl": "a@href"}},
     "webView": {"searchBook": false},
+    "searchQuery": {"url": "https://m.xiaoxiaoshuo8.com/s.php", "params": {"keyword": "{{key}}", "t": "1"}},
     "replace": {"ruleSearch": {
       "author": "p.author.0@text##^.*?作者：\\s*",
       "kind": "p.author.0@text##\\s*\\|.*",
@@ -15,7 +16,10 @@
     "match": {"ruleBookInfo": {"intro": "name.description@content", "name": "[property=\"og:novel:book_name\"]@content"}},
     "webView": {"bookDetail": false},
     "replace": {"ruleBookInfo": {
-      "intro": "meta[property=\"og:description\"]@content||meta[name=\"description\"]@content"
+      "name": "div#info h1@text||meta[property=\"og:novel:book_name\"]@content",
+      "author": "div#info a[href*='authorarticle.php']@text||meta[property=\"og:novel:author\"]@content",
+      "lastChapter": "div#info a[title]@text||meta[property=\"og:novel:latest_chapter_name\"]@content",
+      "intro": "div#intro@text||meta[property=\"og:description\"]@content||meta[name=\"description\"]@content##^\\s+|\\s+$"
     }}
   },
   {
@@ -73,7 +77,7 @@
       "ruleToc": {"chapterList": "#allchapter dd a[title]"}
     },
     "replace": {"ruleBookInfo": {
-      "tocUrl": "@js:const m = baseUrl.match(/\\/book\\/([\\w-]+\\.html)(?:[?#].*)?$/); return 'https://m.cuoceng.com/book/chapter/' + m[1]"
+      "tocUrl": "path:book-chapter"
     }}
   },
   {
@@ -83,7 +87,7 @@
       "ruleToc": {"chapterList": "id.allchapter@tag.dl@tag.dd@tag.a"}
     },
     "replace": {"ruleBookInfo": {
-      "tocUrl": "@js:const m = baseUrl.match(/\\/book\\/([\\w-]+\\.html)(?:[?#].*)?$/); return 'https://m.cuoceng.org/book/chapter/' + m[1]"
+      "tocUrl": "path:book-chapter"
     }}
   },
   {
@@ -93,7 +97,7 @@
       "ruleToc": {"chapterList": ".directoryArea p!0@a"}
     },
     "replace": {"ruleBookInfo": {
-      "tocUrl": "@js:const m = baseUrl.match(/\\/(\\d+_\\d+)\\/?(?:[?#].*)?$/); return 'https://m.powenwu16.com/' + m[1] + '/all.html'"
+      "tocUrl": "path:all-html"
     }}
   },
   {

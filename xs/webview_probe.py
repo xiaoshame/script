@@ -61,8 +61,12 @@ def compare(stage, action, pages):
     if not xpath.startswith(('/', '(')) or action.get('responseFormatType') != 'html':
         raise ValueError('仅支持静态 HTML XPath 样本')
     raw, dom = (measure(page, xpath) for page in pages)
-    if stage == 'chapterContent':
-        recommended = raw[1] == 0 and dom[1] >= 40
-    else:
-        recommended = raw[0] == 0 and dom[0] > 0 and dom[1] > 0
-    return recommended, f'节点/字符 {raw[0]}/{raw[1]} → {dom[0]}/{dom[1]}'
+    summary = f'节点/字符 {raw[0]}/{raw[1]} → {dom[0]}/{dom[1]}'
+    if stage == 'searchBook' and any('无搜索结果' in ''.join(etree.HTML(page).xpath('//body//text()[not(parent::script or parent::style)]')) for page in pages):
+        return None, summary + '，无搜索结果，需换关键词核验'
+    minimum = 40 if stage == 'chapterContent' else 1
+    if raw[1] >= minimum:
+        return False, summary
+    if dom[1] >= minimum:
+        return True, summary
+    return None, summary + '，样本不足，需核验'

@@ -588,7 +588,7 @@ var urlEncode = function (param, key, encode) {
 paramSign=String(java.md5Encode(Object.keys(params).sort().reduce((pre,n)=>pre+n+'='+params[n],'')+sign_key))
 params['sign']=paramSign
 "https://api-bc.wtzw.com/api/v4/book/detail?"+urlEncode(params)+","+java.get("headers")
-七猫小说（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;&nbsp;更新时间：{{java.timeFormat(java.getString('$.update_time')*1000)}}	{{'\n&lrm;\n'}}🏷️ 标签：{{$.book_tag_list[*].title&&$.category_over_words##・|\s##，}}{{'\n'+'​'}}
+七猫小说（优+++）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;&nbsp;更新时间：{{java.timeFormat(java.getString('$.update_time')*1000)}}	{{'\n&lrm;\n'}}🏷️ 标签：{{$.book_tag_list[*].title&&$.category_over_words##・|\s##，}}{{'\n'+'​'}}
 
 {{$.intro}}
 {{'\n&lrm;\n'}}📍版权来源：{{$.statement##如有疑问可联系:fawu@qimao.com或客服QQ:3598987377}}
@@ -1440,7 +1440,7 @@ java.put('headers', JSON.stringify({ headers: headers }));
     }
 })();
 </js>
-七猫官方（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.book.attribute.score}}分,{{java.getString('$.book.is_over')=='0'?'连载':'完结'}},{{$.book.category1_name}},{{$.book.category2_name}},{{$.book.book_tag_list[*].title##\s##,}}
+七猫官方（优+++）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.book.attribute.score}}分,{{java.getString('$.book.is_over')=='0'?'连载':'完结'}},{{$.book.category1_name}},{{$.book.category2_name}},{{$.book.book_tag_list[*].title##\s##,}}
 七猫官方（优+++）.ruleBookInfo.lastChapter: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.book.latest_chapter_title}} {{java.timeFormat(java.getString('$.book.update_time')*1000)}}{{java.getString('$.book.update_time_desc')!=''?'（'+java.getString('$.book.update_time_desc')+'）':''}}
 七猫聚合（优+++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> @js:
 (function(){
@@ -3105,37 +3105,23 @@ result = title.select('h2').text() +'：'+ result.text()
 轻之文库（优+++）.ruleExplore.bookList: 多分支仅支持静态 HTML 选择器，需人工改写 -> .rank-book||$.data.books[*]
 轻之文库（优+++）.ruleExplore.name: 多分支仅支持静态 HTML 选择器，需人工改写 -> a.0@text||$.name
 轻之文库（优+++）.ruleExplore.bookUrl: 不支持的 JSON URL 插值格式，需人工改写 -> a.0@href||https://www.linovel.net/book/{$.id}.html
-轻之文库（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏷️   {{@.book-cats@text}}{{'\n'+'​'}}
+轻之文库（优+++）.ruleBookInfo.intro: 不支持的 HTML 插值，需人工改写 -> 🏷️   {{@.book-cats@text}}{{'\n'+'​'}}
 {{@.about-text@text}}##(^|[。！？]+[”」）】]?)##$1<br>
 轻之文库（优+++）.ruleExplore.author: 多分支仅支持静态 HTML 选择器，需人工改写 -> .book-extra@text||$.author##\s*丨.+$
 轻之文库（优+++）.ruleExplore.coverUrl: 多分支仅支持静态 HTML 选择器，需人工改写 -> img@src||$.coverUrl
 轻之文库（优+++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
+轻之文库（优+++）.ruleContent.webJs: 依赖阅读自定义浏览器脚本，未自动执行
 轻之文库（优+++）.ruleToc.chapterName: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 var title = result.parentNode().parentNode().parentNode().parentNode().parentNode();
 result = title.select('h2').text() +'：'+ result.text()
 轻之文库（优+++）.ruleExplore.bookList: 多分支仅支持静态 HTML 选择器，需人工改写 -> .rank-book||$.data.books[*]
 轻之文库（优+++）.ruleExplore.bookUrl: 不支持的 JSON URL 插值格式，需人工改写 -> a.0@href||https://www.linovel.net/book/{$.id}.html
-轻之文库（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🔖  标签：
+轻之文库（优+++）.ruleBookInfo.intro: HTML 插值仅支持静态单值文本或属性，需人工改写 -> 🔖  标签：
 {{@.book-cats@text}}
 🏷️  简介：
 {{@.about-text@html}}##(^|[。！？]+[”」）】]?)##$1<br>
 轻之文库（优+++）.ruleExplore.author: 无法判断多分支字段的取值方式，需人工改写 -> .book-extra@text||author##\s*丨.+$
 轻之文库（优+++）.ruleExplore.coverUrl: 无法判断多分支字段的取值方式，需人工改写 -> img@src||coverUrl
-白羽轻说（优+++）.searchUrl: searchUrl 需要 WebView，未自动转换
-白羽轻说（优+++）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
-var url = "{{@@.hot_sale a@href}}"
-var id = url.match(/\d+/g)
-var a=id[1]
-var b = "https://www.xiaoxiaoshuo8.com/files/article/image/"
-var coverUrl = b + "0" + "/" + a + "/" + a + "s.jpg"
-java.log(coverUrl)
-白羽轻说（优+++）.ruleBookInfo.wordCount: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
-let id = book.bookUrl.match(/_(\d+)\/?$/)[1];
-result = java.ajax(
-	 `https://www.xiaoxiaoshuo8.com/modules/article/52mb_uptime.php?id=${id}&type=lastupdate`
-).match(/\d{4}-\d{2}-\d{2}/)[0]+'更新';
-</js>
-白羽轻说（优+++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>var href = java.getString('a@href'); var p = href.lastIndexOf('/'); var id = href.substring(0,p); var q = id.lastIndexOf('_'); var a = id.substring(id.lastIndexOf('/')+1,q); var b = id.substring(q+1); result = 'https://www.xiaoxiaoshuo8.com/files/article/image/' + a + '/' + b + '/' + b + 's.jpg';</js>
 异轻纵然（优+++）.ruleSearch.name: 未适配的阅读 API 或复合脚本，需人工改写 -> @css: .card-title a, .product-title@text
 @js:
 java.t2s(result)
@@ -3174,7 +3160,7 @@ java.t2s(result)
 {{@@div.description@html}}
 @js:
 java.t2s(result)
-异轻纵然（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> 关注：{{@css:.book-detail label:has(.icon-eye)@text}},喜欢：{{@css:.book-detail label:has(.icon-heart)@text}}
+异轻纵然（优+++）.ruleBookInfo.kind: 不支持插值内部的正则清洗，需人工改写 -> 关注：{{@css:.book-detail label:has(.icon-eye)@text}},喜欢：{{@css:.book-detail label:has(.icon-heart)@text}}
 {{@@class.list-unstyled mb-2 book-detail@tag.li.-2@text##.+: }}
 {{@@class.list-unstyled mb-2 book-detail@tag.li.-1@text## .+}}
 异轻纵然（优+++）.ruleBookInfo.wordCount: 无法识别的 CSS 伪类 'label:has(.icon-file-text)'，需人工改写 -> @css: .book-detail label:has(.icon-file-text)@text##,##
@@ -3478,7 +3464,7 @@ if (match) {
 content ? content : java.getString('#rtext@html');
 得奇小说（优+++）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> class.bookname@a@href@js:cover(result)
 得奇小说（优+++）.ruleSearch.wordCount: JS 含未适配的表达式或外部依赖，需人工改写 -> class.author.1@html@js:words(result)
-得奇小说（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@[property~=update_time|status|category]@content##(\d+):(\d+):(\d+)}},{{@@.booktag@.blue.1@text}}
+得奇小说（优+++）.ruleBookInfo.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@[property~=update_time|status|category]@content##(\d+):(\d+):(\d+)}},{{@@.booktag@.blue.1@text}}
 得奇小说（优+++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> class.bookname@a@href@js:cover(result)
 得奇小说（优+++）.ruleToc.chapterName: JS 含未适配的表达式或外部依赖，需人工改写 -> text@js:result.replace(/^\d+\./, '').replace(/^第\S+?章\s+(?=(\d+\.|第))/, '').replace(/[（(][^）)]*[）)]/g, m => ['上','下','中'].includes(m.slice(1,-1)) ? ' (' + m.slice(1,-1) + ')' : '').replace(/[（(][^）)]*$/, '')
 得奇小说（优+++）.ruleToc.nextTocUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
@@ -3527,7 +3513,7 @@ var p = parseInt(id / 1000);
 var m = String(result).match(/towan\('(\d+)'\)/);
 if(m) { return m[1]; }
 return String(result).replace(/<[^>]+>/g, '').replace(/字数[：:]/g, '').trim();
-得奇小说（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@[property~=update_time|status|category]@content##(\d+):(\d+):(\d+)}},{{@@.booktag@.blue.1@text}}
+得奇小说（优+++）.ruleBookInfo.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@[property~=update_time|status|category]@content##(\d+):(\d+):(\d+)}},{{@@.booktag@.blue.1@text}}
 得奇小说（优+++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> class.bookname@a@href
 @js:
 var m = String(result).match(/\/(\d+)\/?$/);
@@ -3579,7 +3565,7 @@ if (match) {
 content ? content : java.getString('#rtext@html');
 得奇小说（优+++）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> class.bookname@a@href@js:cover(result)
 得奇小说（优+++）.ruleSearch.wordCount: JS 含未适配的表达式或外部依赖，需人工改写 -> class.author.1@html@js:words(result)
-得奇小说（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@[property~=update_time|status|category]@content##(\d+):(\d+):(\d+)}},{{@@.booktag@.blue.1@text}}
+得奇小说（优+++）.ruleBookInfo.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@[property~=update_time|status|category]@content##(\d+):(\d+):(\d+)}},{{@@.booktag@.blue.1@text}}
 得奇小说（优+++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> class.bookname@a@href@js:cover(result)
 速读谷子（优+++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 速读谷子（优+++）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
@@ -4032,7 +4018,7 @@ head={"headers":{"Referer":url}};
 
 url+","+ JSON.stringify(head);
 天天看书（优+++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> /api/nq/amp_novel_chapters?language=cn&novel_id={{java.put('bid', baseUrl.match(/chapters\/(.*)/)[1]);}}&__amp_source_origin=https%3A%2F%2Fcn.ttkan.co
-天天看书（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🔔 更新时间：{{@@[name$=update_time]@content##T##🔸}}
+天天看书（优+++）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> 🔔 更新时间：{{@@[name$=update_time]@content##T##🔸}}
 
 📂 内容简介：{{@@[name$=description]@content##精彩.*小说.* 免费阅读：}}##(^|[。！？]+[”」）】]?)##$1<br>
 天天看书（优+++）.ruleToc.chapterName: JS 含未适配的表达式或外部依赖，需人工改写 -> $.chapter_name@js:result
@@ -4059,7 +4045,7 @@ head={"headers":{"Referer":url}};
 
 url+","+ JSON.stringify(head);
 天天看书（优+++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> /api/nq/amp_novel_chapters?language=cn&novel_id={{java.put('bid', baseUrl.match(/chapters\/(.*)/)[1]);}}&__amp_source_origin=https%3A%2F%2Fcn.ttkan.co
-天天看书（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🔔 更新时间：{{@@[name$=update_time]@content##T##🔸}}
+天天看书（优+++）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> 🔔 更新时间：{{@@[name$=update_time]@content##T##🔸}}
 
 📂 内容简介：{{@@[name$=description]@content##精彩.*小说.* 免费阅读：}}##(^|[。！？]+[”」）】]?)##$1<br>
 天天小说（优+++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
@@ -4128,10 +4114,17 @@ result=java.t2s(tzs(result))
 .replace(/\[|。/,'')
 .replace(/第([零一二两三四五六七八九十百千]+)章/g,java.toNumChapter(result))
 ##(章)([^\s]+)(\s·)##$1 $2$3
-猫眼看书（优+++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 猫眼看书（优+++）.ruleToc.chapterUrl: 未适配的阅读 API 或复合脚本，需人工改写 -> $.path@js:java.aesBase64DecodeToString(result,"f041c49714d39908","AES/CBC/PKCS5Padding","0123456789abcdef")
 猫眼看书（优+++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> /novel/{{$.novelId}}/chapters
-猫眼看书（优+++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
+猫眼看书（优+++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> &nbsp;&nbsp;
+📕书名：{{$.novelName}}
+👩‍💻作者：{{$.authorName}}
+🔥热度：{{$.hotInfo}}，{{$.readInfo}}人在读
+💮更新：共{{$.chapterNum}}章
+最新章节：{{$.lastChapter.chapterName}}
+更新时间：{{$.lastUpdatedAt}}
+📖简介：{{$.summary}}
+猫眼看书（优+++）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastChapter.chapterName}}  {{$.lastChapter.decTime}}
 猫眼看书（优+++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 猫眼看书（优+++）.ruleSearch.bookUrl: 不支持的 JSON 插值，需人工改写 -> {{source.bookSourceUrl}}/novel/{{$.novelId}}?isSearch=1
 猫眼看书（优+++）.ruleToc.chapterUrl: 未适配的阅读 API 或复合脚本，需人工改写 -> $.path
@@ -4140,12 +4133,12 @@ result=java.t2s(tzs(result))
 猫眼看书（优+++）.ruleExplore.bookUrl: 不支持的 JSON 插值，需人工改写 -> {{source.bookSourceUrl}}/novel/{{$.novelId}}?isSearch=1,{
   "js": "java.toast('正在加载详情页，请稍等！')"
 }
-猫眼看书（优+++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.averageScore}}分
+猫眼看书（优+++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.averageScore}}分
 {{$..className}}
 连载中{{$.status}}已完结
 {{$.lastChapter.decTime||$.createdAt##\s.*}}
 ##连载中2|1已完结|连载中已完结
-猫眼看书（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;&nbsp;
+猫眼看书（优+++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> &nbsp;&nbsp;
 📕书名：{{$.novelName}}
 ✏️作者：{{$.authorName}}
 🔥热度：{{$.hotInfo}}，{{$.readInfo}}人在读
@@ -4153,6 +4146,8 @@ result=java.t2s(tzs(result))
 📃最新章节：{{$.lastChapter.chapterName}}
 ⏳更新时间：{{$..decTime}}
 📖简介：{{$.summary##(^|[。！？]+[”」）】]?)##$1<br>}}
+猫眼看书（优+++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..className
+猫眼看书（优+++）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastChapter.chapterName}}•{{$.lastUpdatedAt}}
 三爱小说（优+++）: header 不是受支持的静态对象
 三爱小说（优+++）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 (function(){
@@ -4464,7 +4459,7 @@ html.dark .meta b,html.dark .stat b,html.dark .latest b,html.dark .notice b{colo
 台湾小说（优+++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> {{baseUrl}}##/book/##/chapter/
 台湾小说（优+++）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:var d=Packages.org.jsoup.Jsoup.parse(String(result));var es=d.select('#content p');var a=[];for(var i=0;i<es.size();i++){var t=String(java.t2s(String(es.get(i).text())));if(t.length>0)a.push(t);}a.join(String.fromCharCode(10));
 台湾小说（优+++）.ruleExplore.bookList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:var d=Packages.org.jsoup.Jsoup.parse(String(result));function t(x){return String(java.t2s(String(x)));}var a=[];var bs=d.select('.item');if(bs.size()>0){for(var i=0;i<bs.size();i++){var b=bs.get(i),n=b.select('dl dt a[href^=/book/]');if(n.size()>0)a.push({name:t(n.text()),author:t(b.select('dl dt span').text()),intro:t(b.select('dl dd').text()),coverUrl:String(b.select('.image img').attr('src')),bookUrl:String(n.attr('href'))});}}else{bs=d.select('.bookbox');for(var i=0;i<bs.size();i++){var b=bs.get(i),au=b.select('.author'),n=b.select('.bookname a'),up=b.select('.update');var o=String(up.attr('title'));if(!o)o=String(up.text());if(n.size()>0)a.push({name:t(n.text()),author:t(au.size()?au.get(0).text():'').replace(/^作者[：:]/,'').trim(),wordCount:t(au.size()>1?au.get(1).text():'').replace(/^字数[：:]/,'').trim(),intro:t(o).replace(/^简介[：:]/,'').trim(),lastChapter:t(b.select('.cat a').text()),bookUrl:String(n.attr('href'))});}}for(var twkIndex=0;twkIndex<a.length;twkIndex++){a[twkIndex]=String(JSON.stringify(a[twkIndex]));}a;
-小米阅读（优+++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
+小米阅读（优+++）.ruleBookInfo.name: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..name
 小米阅读（优+++）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 let u = baseUrl.replace('list','content')
 
@@ -4499,13 +4494,16 @@ src
 </js>
 $..p[*]||$..contentList[*]
 ##——内容来自.*
-小米阅读（优+++）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> {{'\n&lrm;\n'}}🔗 源站：{{$..cpName}}
+小米阅读（优+++）.ruleBookInfo.author: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..author
+小米阅读（优+++）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..imgUrl
+小米阅读（优+++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{'\n&lrm;\n'}}🔗 源站：{{$..cpName}}
 {{'\n&lrm;\n'}}📆 开坑：{{java.timeFormatUTC(java.getString('$.firstChapter.updateTime')*1000,'yyyy-MM-dd',8)}}
 {{'\n&lrm;\n'}}📑 简介：{{$..description}}
-小米阅读（优+++）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{$..score}}分
+小米阅读（优+++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$..score}}分
 {{$..secondCategoryName&&$..bookStatus}}
 {{java.put('time', java.timeFormatUTC(java.getString('$.lastChapter.updateTime'),'yyyy-MM-dd',8))}}
-小米阅读（优+++）.ruleBookInfo.lastChapter: 不支持的动态模板，需人工改写 -> {{$.lastChapter.chapterName}} • @get:{time}
+小米阅读（优+++）.ruleBookInfo.wordCount: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..wordCount
+小米阅读（优+++）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastChapter.chapterName}} • @get:{time}
 西瓜免费（优+++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 西瓜免费（优+++）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
 var javaImport = new JavaImporter();
@@ -5045,7 +5043,6 @@ var ydbid=yd.match(/\/(\d+)\/$/);
 (yd&&yd.includes("yodu")&&ydbid)?'https://www.youduzw.com/files/article/image/'+parseInt(ydbid[1]/1000)+'/'+ydbid[1]+'/'+ydbid[1]+'s.jpg':''
 可阅文学（优+++）.ruleSearch.intro: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.desc||$.bookDesc
 可阅文学（优+++）.ruleSearch.kind: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.cateName||$.siteName
-安分短文（优+++）.searchUrl: searchUrl 需要 WebView，未自动转换
 安分短文（优+++）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> @css:p@textNodes<js>
 var lines = String(result).split('\n');
 var out = [];
@@ -5055,6 +5052,7 @@ for (var i = 0; i < lines.length; i++) {
 }
 out.join('\n')
 </js>
+安分短文（优+++）.ruleContent.webJs: 依赖阅读自定义浏览器脚本，未自动执行
 安分短文（优+++）.ruleBookInfo.intro: JS 含未适配的表达式或外部依赖，需人工改写 -> @css:main@html<js>
 var src = String(result);
 var doc = org.jsoup.Jsoup.parse(src, baseUrl);
@@ -5074,7 +5072,6 @@ var desc = descLines.join('\n');
 var foreword = fwLines.join('\n');
 desc + (foreword ? '\n\u3000\nForeword\n' + foreword : '')
 </js>
-全免小说（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 全免小说（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 全免小说（优++）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 time=Date.now();
@@ -5109,13 +5106,15 @@ catch(e){
 {{$.subCategoryName}}
 {{java.getString('$.status')=='50'?'完结':'连载'}}
 {{r=String(Math.round(java.getString('$.score'))/10);r=='0'?'':r+ '分'}}
-全免小说（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>
+全免小说（优++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <br>
 🎗 标签：{{$.site}}🔸{{$.tagList##\s##，}}
 👤 主角：{{$.roleList##\s##，}}
 🕰 更新：{{String(java.timeFormat(java.getString('$.latestChapterUpdateTime'))).replace(/\//g,"-").replace(/\s/g,"🔸")}}
 📂 简介：{{$.intro}}
+全免小说（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.categoryName}}
+{{$.subCategoryName}}
+{{java.getString('$.status')=='50'?'完结':'连载'}}
 全免小说（优++）.ruleToc.updateTime: 不支持的 JSON 插值，需人工改写 -> {{String(java.timeFormat(java.getString('$.modifiedOn'))).replace(/\//g,"-")}} 字数:{{$.words}}
-全免小说（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 全免小说（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 全免小说（优++）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> sourceId@js:
 time=Date.now();
@@ -5147,16 +5146,15 @@ sign=java.md5Encode("appid=mibook&bid="+result+"&brand=HUAWEI&channel=Tencent&de
 全免小说（优++）.ruleSearch.kind: 不支持的 JSON 插值，需人工改写 -> {{$.categoryName}}
 {{java.getString('$.status')=='50'?'完结':'连载'}}
 {{r=String(Math.round(java.getString('$.score'))/10);r=='0'?'':r+ '分'}}
-全免小说（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>
+全免小说（优++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <br>
 🎗 标签：{{$.site}}🔸{{$.tagList##\s##，}}
 👤 主角：{{$.roleList##\s##，}}
 🕰 更新：{{String(java.timeFormat(java.getString('$.latestChapterUpdateTime'))).replace(/\//g,"-").replace(/\s/g,"🔸")}}
 📂 简介：
 {{$.intro}}
-全免小说（优++）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{$.categoryName}}
+全免小说（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.categoryName}}
 {{java.getString('$.status')=='50'?'完结':'连载'}}
 {{r=String(Math.round(java.getString('$.score'))/10);r=='0'?'':r+ '分'}}
-趣悦小说（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 趣悦小说（优++）.searchUrl: searchUrl 请求选项不是合法 JSON
 趣悦小说（优++）.ruleSearch.bookUrl: 不支持的动态模板，需人工改写 -> https://vreader.vivo.com.cn/book/detail.do,{'method': 'POST',
 'body': '{"model":"MI PAD 4","imei":"","clientVersion":"121020","elapsedtime":"980289","sysver":"","nt":"wifi","ver":"121020","u":"","pver":"0","resolution":"1920*1200","sessionId":"11901470641675854550446","pixel":"320","av":"27","adrVerName":"8.1.0","timestamp":"1675855423873","browserSystem":"1","browserSubSystem":"1","personalRecommend":"1","bookVersion":"30800","vreaderVersion":"121020","packageName":"com.vivo.vreader","udid":"","openudid":"b443cebc6f614746","bookshelfBookIds":[],"bookShelfListenBookIds":[],"featureValues":"2","bookId":"{{$.bookId}}","order":1}'
@@ -5167,8 +5165,8 @@ sign=java.md5Encode("appid=mibook&bid="+result+"&brand=HUAWEI&channel=Tencent&de
 趣悦小说（优++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://vreader.vivo.com.cn/book/catalogue.do,{'method': 'POST',
 'body': '{"model":"MI PAD 4","imei":"","clientVersion":"121020","elapsedtime":"981277","sysver":"","nt":"wifi","ver":"121020","u":"","pver":"0","resolution":"1920*1200","sessionId":"11901470641675854550446","pixel":"320","av":"27","adrVerName":"8.1.0","timestamp":"1675855424862","browserSystem":"1","browserSubSystem":"1","personalRecommend":"1","bookVersion":"30800","vreaderVersion":"121020","packageName":"com.vivo.vreader","udid":"","openudid":"b443cebc6f614746","bookshelfBookIds":[],"bookShelfListenBookIds":[],"featureValues":"2","bookId":"{{$.bookId}}"}'
 }
-趣悦小说（优++）.ruleBookInfo.author: 规则使用 @put/@get 变量，需人工改写 -> $.author@put:{bid:bookId}
-趣悦小说（优++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{java.timeFormat(java.getString('$.latestChapterTimestamp'))}}
+趣悦小说（优++）.ruleBookInfo.author: JSON 根节点内仅支持静态相对字段，需人工改写 -> $.author@put:{bid:bookId}
+趣悦小说（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{java.timeFormat(java.getString('$.latestChapterTimestamp'))}}
 {{$.typeLabel}}
 {{$.categoryLabel}}##/##-
 二八看书（优++）.ruleSearch.bookList: 不支持的混合 JS 规则，需人工改写 -> <js>
@@ -5446,9 +5444,9 @@ chapter=JSON.parse(decode(JSON.parse(pt).data.content))[0].site_path
 "https://catalog.mysignal.cn/"+chapter
 追书大师（优++）.ruleContent.content: 未适配的阅读 API 或复合脚本，需人工改写 -> $..content@js:java.aesBase64DecodeToString(result,"Pxga!h*e4@T8xfOm","AES/CBC/PKCS5Padding","E&z!EHGLd$fli*8R")
 追书大师（优++）.ruleExplore.bookUrl: 不支持的 JSON 插值，需人工改写 -> https://d.mysignal.cn/book/details/v4/{{parseInt(java.getString('$.book_id')/1000)}}/{{$.book_id}}.html
-追书大师（优++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.ltype&&$.stype}}
+追书大师（优++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.ltype&&$.stype}}
 连载{{$.status}}完本##连载1|2完本
-追书大师（优++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.updated_at&&$.ltype&&$.stype}}
+追书大师（优++）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.updated_at&&$.ltype&&$.stype}}
 连载{{$.status}}完本##连载1|2完本
 镇魂小说（优++）.ruleSearch.bookList: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
 if (result.match(/作品集/)){
@@ -5622,7 +5620,6 @@ result = clean.join('\
 品书斋子（优++）.ruleBookInfo.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @XPath://meta[@property='og:image']/@content@js:encodeURI(result) + ',{"headers":{"Referer":"https://www.pinshuzhai.com"}}'
 品书斋子（优++）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> .catb a@text&&
 品书斋子（优++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> div:first-child a img@src@js:encodeURI(result) + ',{"headers":{"Referer":"https://www.pinshuzhai.com"}}'
-沱书文存（优++）.searchUrl: searchUrl 需要 WebView，未自动转换
 沱书文存（优++）.exploreUrl: 发现页地址内含未适配的 JS
 五八书阁（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 全本小说（优++）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
@@ -5633,8 +5630,7 @@ $.chapters.map($=>{
 		return $;
 	});
 全本小说（优++）.ruleSearch.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> {$.score}分&&$.category&&$.tags
-全本小说（优++）.ruleSearch.lastChapter: 动态模板与正则清洗组合，需人工改写 -> 共{{$.chapterNum}}章 • {{$.time## \d.*}}
-全免小说（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
+全本小说（优++）.ruleSearch.lastChapter: 不支持带作用域或正则的动态模板，需人工改写 -> 共{{$.chapterNum}}章 • {{$.time## \d.*}}
 全免小说（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 全免小说（优++）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 time=Date.now();
@@ -5669,11 +5665,14 @@ catch(e){
 {{$.subCategoryName}}
 {{java.getString('$.status')=='50'?'完结':'连载'}}
 {{r=String(Math.round(java.getString('$.score'))/10);r=='0'?'':r+ '分'}}
-全免小说（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>
+全免小说（优++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <br>
 🎗 标签：{{$.site}}🔸{{$.tagList##\s##，}}
 👤 主角：{{$.roleList##\s##，}}
 🕰 更新：{{String(java.timeFormat(java.getString('$.latestChapterUpdateTime'))).replace(/\//g,"-").replace(/\s/g,"🔸")}}
 📂 简介：{{$.intro}}
+全免小说（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.categoryName}}
+{{$.subCategoryName}}
+{{java.getString('$.status')=='50'?'完结':'连载'}}
 全免小说（优++）.ruleToc.updateTime: 不支持的 JSON 插值，需人工改写 -> {{String(java.timeFormat(java.getString('$.modifiedOn'))).replace(/\//g,"-")}} 字数:{{$.words}}
 纸间阅读（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 纸间阅读（优++）.ruleSearch.bookList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:zjlist(java,cache,result)
@@ -5692,7 +5691,6 @@ catch(e){
 纸间阅读（优++）.ruleBookInfo.intro: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:zjdfield(java,cache,baseUrl,"description")
 纸间阅读（优++）.ruleBookInfo.kind: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:zjdfield(java,cache,baseUrl,"category")
 纸间阅读（优++）.ruleBookInfo.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:zjdfield(java,cache,baseUrl,"latest_chapter")
-对接小说（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 对接小说（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 对接小说（优++）.ruleSearch.bookUrl: 动态模板与正则清洗组合，需人工改写 -> https://api.midureader.com/fiction/book/getDetail,{
   "method": "POST",
@@ -5723,15 +5721,19 @@ catch(e){
 }
 ##(getBrief||getDetail)选用其中之一
 对接小说（优++）.ruleSearch.author: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.author||$..emAuthor
-对接小说（优++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{java.getString('$.end_status')=='1'?'完结':'连载'}}
+对接小说（优++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{java.getString('$.end_status')=='1'?'完结':'连载'}}
 {{$.category}}
 {{$..name##\s.*}}
 {{$.score}}分
-对接小说（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏅 评分：{{$.score}}分
+对接小说（优++）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..cover
+对接小说（优++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> 🏅 评分：{{$.score}}分
 🔥 热度：{{$.hot}}{{$.hotLabel}}
 🎗 标签：{{$..name##\s##，}}
 🕰 更新时间：{{$.updateStatus}}
 📂 简介：{{$..description}}##(^|[。！？]+[”」）】]?)##$1<br>
+对接小说（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{java.getString('$.end_status')=='1'?'完结':'连载'}}
+{{$.category}}
+{{$.score}}分
 抖趣小说（优++）.ruleToc.chapterList: 无法识别的选择器片段 '~'，需人工改写 -> @css:#list dt:contains(正文) ~ dd a
 爱下电子（优++）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 var bidMatch = baseUrl.match(/read\/(\d+)/);
@@ -5782,7 +5784,6 @@ if (result == "https://img22.ixdzs.com/nopic2.jpg") {
     result;
 }
 爱下电子（优++）: header 不是受支持的静态对象
-爱下电子（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.book
 爱下电子（优++）.searchUrl: searchUrl 请求选项不是合法 JSON
 爱下电子（优++）.ruleSearch.bookUrl: 不支持的 JSON 插值，需人工改写 -> {{source.getKey()}}/book/detail,{
   "body":'{"bookId":"{{$.bookId}}"}',
@@ -5818,14 +5819,15 @@ post=`{
 
 result = java.ajax(url+post);
 </js>$.data.chapter.chapterContent
-爱下电子（优++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.updated##T.*}}
+爱下电子（优++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.updated##T.*}}
 {{$.cat}}
 {{$.zt}}
-爱下电子（优++）.ruleSearch.lastChapter: 动态模板与正则清洗组合，需人工改写 -> {{$.lastChapter##最新:}} • {{$.updated##T.*}}
-爱下电子（优++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.updated##T.*}}
+爱下电子（优++）.ruleSearch.lastChapter: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.lastChapter##最新:}} • {{$.updated##T.*}}
+爱下电子（优++）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> https://img22.aixdzs.com/{{$.cover}}
+爱下电子（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.updated##T.*}}
 {{$.cat}}
 {{$.zt}}
-爱下电子（优++）.ruleBookInfo.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> $.lastChapter
+爱下电子（优++）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> $.lastChapter
 @js:result
 .replace("••","")
 .replace(/^(\d+).第/,'第')
@@ -5950,7 +5952,6 @@ result=pic
 古诗文网（优+）.ruleToc.chapterUrl: 多分支列表下的字段缺少显式选择器，需人工改写 -> href
 古诗文网（优+）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 古诗文网（优+）.ruleToc.chapterUrl: 多分支列表下的字段缺少显式选择器，需人工改写 -> href
-小说网吧（优+）.searchUrl: searchUrl 需要 WebView，未自动转换
 小说网吧（优+）.ruleContent.nextContentUrl: 无法识别的 CSS 伪类 'p.Readpage:eq(1)'，需人工改写 -> @css:p.Readpage:eq(1) a:eq(2)@href
 小说网吧（优+）.ruleBookInfo.author: 无法识别的 CSS 伪类 'span:eq(0)'，需人工改写 -> @css:.books .dd_box span:eq(0)@text##作者：##
 小说网吧（优+）.ruleBookInfo.kind: 无法识别的 CSS 伪类 'span:eq(1)'，需人工改写 -> @css:.books .dd_box span:eq(1)@text##分类：##
@@ -6141,7 +6142,6 @@ sb;
 </js>
 ul li
 丁丁小说（优+）: header 不是受支持的静态对象
-丁丁小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 丁丁小说（优+）.ruleToc.chapterUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> $.path
 <js>
 url=java.aesBase64DecodeToString(result,"4395daa50ad6baf7","AES/CBC/PKCS5Padding","0123456789abcdef");
@@ -6152,10 +6152,9 @@ url=java.aesBase64DecodeToString(result,"4395daa50ad6baf7","AES/CBC/PKCS5Padding
 r!=0.0?r+'分':"";}}
 {{r=java.getString('$.status');
 if(r!="") r=='1'?'完结':'连载';}}
-丁丁小说（优+）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{$..className}}
+丁丁小说（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$..className}}
 {{java.getString('$.status')=='1'?'完结':'连载';}}
 {{$.lastUpdatedAt}}
-黄易天地（优+）.searchUrl: searchUrl 需要 WebView，未自动转换
 黄易天地（优+）.ruleToc.chapterList: 无法识别的 CSS 伪类 'dt:nth-of-type(2)~dd'，需人工改写 -> #list@dt:nth-of-type(2)~dd
 黄易天地（优+）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> a.0@href
 @js:
@@ -6190,10 +6189,6 @@ eval(String(source.bookSourceComment))
 eval(String(source.bookSourceComment))
 </js>
 .newbook_list
-蚂蚁文学（优+）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@text.类别@text}}
-{{@@text.状态@text}}
-{{@@text.更新@text}}
-##类别：|状态：|更新：
 福书网吧（优+）: header 不是受支持的静态对象
 福书网吧（优+）: replaceRegex 含未适配的动态规则
 精华书阁（优+）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> all##ttf"\);\}\.(_\w{10,20}:before[\s\S]+"\\[0-9a-f]{4})";\}@font-face##$1###<js>
@@ -6209,7 +6204,7 @@ if(result){
 	result=result[0].includes("_")?result:"";
 	}
 ️达文小说（优+）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> +@js:org.jsoup.Jsoup.parse(result.replace(/\.html/g,"")).select('.list li a').toArray().sort((a,b)=>a.attr('href')-b.attr('href')).map(x=>({n:x.text(),u:x.attr('href')+".html"}))
-️达文小说（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> @get:{t}##$##,{'webView': true}
+️达文小说（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> @get:{t}
 ️达文小说（优+）.ruleContent.content: 不支持的混合 JS 规则，需人工改写 -> <js>
 java.getElements('@@id.txt@dd').toArray().sort((a,b)=>a.attr('data-id')-b.attr('data-id')).map(x=>x.html()).join('')</js>##.本章未完，请点击下一页继续阅读.|{{String(title).replace(/ /,'')}}
 ️达文小说（优+）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> a@href<js>
@@ -6545,7 +6540,7 @@ var urlEncode = function (param, key, encode) {
 paramSign=String(java.md5Encode(Object.keys(params).sort().reduce((pre,n)=>pre+n+'='+params[n],'')+sign_key))
 params['sign']=paramSign
 "https://api-bc.wtzw.com/api/v4/book/detail?"+urlEncode(params)+","+java.get("headers")
-七猫小说（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;&nbsp;🔖更新时间：{{java.timeFormat(java.getString('$.update_time')*1000)}}	{{'\n&lrm;\n'}}🏷️ 标签：{{$.book_tag_list[*].title&&$.category_over_words##・|\s##，}}{{'\n'+'​'}}
+七猫小说（优+）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;&nbsp;🔖更新时间：{{java.timeFormat(java.getString('$.update_time')*1000)}}	{{'\n&lrm;\n'}}🏷️ 标签：{{$.book_tag_list[*].title&&$.category_over_words##・|\s##，}}{{'\n'+'​'}}
 
 {{$.intro}}
 {{'\n&lrm;\n'}}📍版权来源：{{$.statement##如有疑问可联系:fawu@qimao.com或客服QQ:3598987377}}
@@ -6577,7 +6572,7 @@ for (var i = 1; i <= n; i++) {
     list.push("index_" + i + ".html"); 
 }
 list;
-大唐小说（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@h3 > a@text##\[(.*)\].*##$1}}
+大唐小说（优+）.ruleSearch.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@h3 > a@text##\[(.*)\].*##$1}}
 {{@@.book_other:nth-child(4),
 .book_other:nth-child(5)@text##[\u4e00-\u9fa5]+：}}
 狸猫故事（优+）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
@@ -6688,9 +6683,9 @@ let pi=java.getString('class.infoWen@html');
 result=pi
 }
 result
-狸猫故事（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@a.-1@text}},{{@@span.-2@text##时间：}}
+狸猫故事（优+）.ruleSearch.kind: 不支持的 HTML 插值，需人工改写 -> {{@@a.-1@text}},{{@@span.-2@text##时间：}}
 爱去小说（导+）: 缺少阅读字段 chapterList.url, chapterContent.content
-小米阅读（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
+小米阅读（优+）.ruleBookInfo.name: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..name
 小米阅读（优+）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 let u = baseUrl.replace('list','content')
 
@@ -6725,13 +6720,16 @@ src
 </js>
 $..p[*]||$..contentList[*]
 ##——内容来自.*
-小米阅读（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> {{'\n&lrm;\n'}}🔗 源站：{{$..cpName}}
+小米阅读（优+）.ruleBookInfo.author: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..author
+小米阅读（优+）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..imgUrl
+小米阅读（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{'\n&lrm;\n'}}🔗 源站：{{$..cpName}}
 {{'\n&lrm;\n'}}📆 开坑：{{java.timeFormatUTC(java.getString('$.firstChapter.updateTime')*1000,'yyyy-MM-dd',8)}}
 {{'\n&lrm;\n'}}📑 简介：{{$..description}}
-小米阅读（优+）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{$..score}}分
+小米阅读（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$..score}}分
 {{$..secondCategoryName&&$..bookStatus}}
 {{java.put('time', java.timeFormatUTC(java.getString('$.lastChapter.updateTime'),'yyyy-MM-dd',8))}}
-米读小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
+小米阅读（优+）.ruleBookInfo.wordCount: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..wordCount
+小米阅读（优+）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastChapter.chapterName}} 
 米读小说（优+）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 米读小说（优+）.ruleSearch.bookUrl: 动态模板与正则清洗组合，需人工改写 -> https://api.midureader.com/fiction/book/getDetail,{
   "method": "POST",
@@ -6757,16 +6755,20 @@ catch(e){
    if(result!=""){	result}
       else{java.ajax(baseUrl)}
 米读小说（优+）.ruleSearch.author: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.author||$..emAuthor
-米读小说（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{java.getString('$.end_status')=='1'?'完结':'连载'}}
+米读小说（优+）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{java.getString('$.end_status')=='1'?'完结':'连载'}}
 {{$.category}}
 {{$..name##\s.*}}
 {{$.score}}分
-米读小说（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏅 评分：{{$.score}}分
+米读小说（优+）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..cover
+米读小说（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> 🏅 评分：{{$.score}}分
 🔥 热度：{{$.hot}}{{$.hotLabel}}
 🎗 标签：{{$..name##\s##，}}
 🕰 更新时间：{{$.updateStatus}}
 📂 简介：{{$..description}}##(^|[。！？]+[”」）】]?)##$1<br>
-小米书城（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
+米读小说（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{java.getString('$.end_status')=='1'?'完结':'连载'}}
+{{$.category}}
+{{$.score}}分
+小米书城（优+）.ruleBookInfo.name: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..name
 小米书城（优+）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 let u = baseUrl.replace('list','content')
 
@@ -6801,13 +6803,16 @@ src
 </js>
 $..p[*]||$..contentList[*]
 ##——内容来自.*
-小米书城（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> {{'\n&lrm;\n'}}🔗 源站：{{$..cpName}}
+小米书城（优+）.ruleBookInfo.author: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..author
+小米书城（优+）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..imgUrl
+小米书城（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{'\n&lrm;\n'}}🔗 源站：{{$..cpName}}
 {{'\n&lrm;\n'}}📆 开坑：{{java.timeFormatUTC(java.getString('$.firstChapter.updateTime')*1000,'yyyy-MM-dd',8)}}
 {{'\n&lrm;\n'}}📑 简介：{{$..description}}
-小米书城（优+）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{$..score}}分
+小米书城（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$..score}}分
 {{$..secondCategoryName&&$..bookStatus}}
 {{java.put('time', java.timeFormatUTC(java.getString('$.lastChapter.updateTime'),'yyyy-MM-dd',8))}}
-小米书城（优+）.ruleBookInfo.lastChapter: 不支持的动态模板，需人工改写 -> {{$.lastChapter.chapterName}} • @get:{time}
+小米书城（优+）.ruleBookInfo.wordCount: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..wordCount
+小米书城（优+）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastChapter.chapterName}} • @get:{time}
 神凑轻说（优+）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 神凑轻说（优+）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @css:.info_chapters .p2:nth-of-type(2) li:not(.warning)
 @js:
@@ -6841,14 +6846,14 @@ pages;
 aid = result.match(/[0-9]+/); 
 str = "http://www.shencou.com/files/article/image/" +( String(aid).length > 3?   String(aid)[0]: "0")+ "/" + aid + "/" + aid +"s.jpg"; 
 str;
-神凑轻说（优+）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@.catalog1@class.p4@text}},{{@@.p5@text}},{{@@.p2.1@text##：##:}}
+神凑轻说（优+）.ruleBookInfo.kind: 不支持的 HTML 插值，需人工改写 -> {{@@.catalog1@class.p4@text}},{{@@.p5@text}},{{@@.p2.1@text##：##:}}
 轻之文库（优+）.ruleSearch.bookUrl: 多分支列表下的字段缺少显式选择器，需人工改写 -> tag.a@href||href
 轻之文库（优+）.ruleToc.chapterName: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 var title = result.parentNode().parentNode().parentNode().parentNode().parentNode();
 result = title.select('h2').text() +'：'+ result.text()
 轻之文库（优+）.ruleExplore.bookList: 多分支仅支持静态 HTML 选择器，需人工改写 -> .rank-book||$.data.books[*]
 轻之文库（优+）.ruleExplore.bookUrl: 不支持的 JSON URL 插值格式，需人工改写 -> a.0@href||https://www.linovel.net/book/{$.id}.html
-轻之文库（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏷️   {{@.book-cats@text}}{{'\n'+'​'}}
+轻之文库（优+）.ruleBookInfo.intro: 不支持的 HTML 插值，需人工改写 -> 🏷️   {{@.book-cats@text}}{{'\n'+'​'}}
 {{@.about-text@html}}##(^|[。！？]+[”」）】]?)##$1<br>
 轻之文库（优+）.ruleExplore.author: 无法判断多分支字段的取值方式，需人工改写 -> .book-extra@text||author##\s*丨.+$
 轻之文库（优+）.ruleExplore.coverUrl: 无法判断多分支字段的取值方式，需人工改写 -> img@src||coverUrl
@@ -6864,7 +6869,6 @@ for(var list=[],i=2;i<=page;i++){
 list
 }
 </js>
-中文万维（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookVo
 中文万维（优+）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 let v = [],
 		list = [];
@@ -6892,21 +6896,20 @@ v.length<2?list.filter($=>!$.volume):list
 中文万维（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://readbook-service-freebook.cread.com/cx/itf/getvolume?bookId={{$.bookId}}
 中文万维（优+）.ruleSearch.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> {$.grade}分&&$.categoryName&&连载中{$.bookStatue}已完结
 ##连载中03|01已完结
-中文万维（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> {{'\n&lrm;\n'}}{{$.introduction}}
-中文万维（优+）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> {$.grade}分&&$.categoryName&&连载中{$.bookStatue}已完结
+中文万维（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{'\n&lrm;\n'}}{{$.introduction}}
+中文万维（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {$.grade}分&&$.categoryName&&连载中{$.bookStatue}已完结
 ##连载中03|01已完结
-中文万维（优+）.ruleBookInfo.lastChapter: 动态模板与正则清洗组合，需人工改写 -> {{$.lastUpdateChapterName}} • {{$.lastUpdateChapterDate## .*}}
+中文万维（优+）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastUpdateChapterName}} • {{$.lastUpdateChapterDate## .*}}
 恩施轻语（优+）.ruleToc.chapterList: 无法识别的选择器片段 'a[data-title],'，需人工改写 -> #chapterList@a[data-title], p.non, summary
-恩施轻语（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@div.card-other.1@div.2@text##\D}}个收藏,{{@@div.card-other.2@div.2@text##\D}}条留言
-恩施轻语（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>{{@@section.m-t-20@a.tag@text##(^|[\n])##🏷️}}
+恩施轻语（优+）.ruleSearch.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@div.card-other.1@div.2@text##\D}}个收藏,{{@@div.card-other.2@div.2@text##\D}}条留言
+恩施轻语（优+）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> <br>{{@@section.m-t-20@a.tag@text##(^|[\n])##🏷️}}
 {{'&lrm;'}}
 {{@@div.description@html}}
-恩施轻语（优+）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@ul.list-unstyled@li.0@text##類型.\s}},{{@@ul.list-unstyled@li.-2@text##更新日期.\s}},{{@@.hidden-xs@div.display-3@text##$##分}}
-七百小说（优+）.searchUrl: searchUrl 需要 WebView，未自动转换
+恩施轻语（优+）.ruleBookInfo.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@ul.list-unstyled@li.0@text##類型.\s}},{{@@ul.list-unstyled@li.-2@text##更新日期.\s}},{{@@.hidden-xs@div.display-3@text##$##分}}
 七百小说（优+）.ruleToc.chapterName: 多分支列表下的字段缺少显式选择器，需人工改写 -> text
 七百小说（优+）.ruleToc.chapterUrl: 多分支列表下的字段缺少显式选择器，需人工改写 -> href
 七百小说（优+）.ruleExplore.bookList: 无法识别的标签选择器 'tag.ul.class.xbk'，需人工改写 -> tag.ul.class.xbk
-七百小说（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@span.s1@text##\[|\]}}
+七百小说（优+）.ruleSearch.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@span.s1@text##\[|\]}}
 {{@@span.s5@text}}
 七百小说（优+）.ruleBookInfo.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> {{@@[property$=chapter_name]@content}}･{{@@[property$=update_time]@content##\s.*}}
 @js:result
@@ -6982,7 +6985,7 @@ $.book[*]||$..lists[*]||$.[*]
 if(r!="") r=='1'?'完结':'连载';}}
 {{r=java.getString('$.score');
 r!=0.0?r+'分':"";}}
-书香之家（优+）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.ltype}}
+书香之家（优+）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.ltype}}
 {{$.stype}}
 {{r=java.getString('$.status');
 if(r!="") r=='1'?'完结':'连载';}}
@@ -6991,7 +6994,6 @@ r!=0.0?r+'分':"";}}
 {{$.updated_at## .*}}
 书香之家（优+）.ruleToc.updateTime: 未适配的阅读 API 或复合脚本，需人工改写 -> {{java.timeFormatUTC(java.getString('$.updated_at')*1000,'yyyy-MM-dd',8)}}
 过期杂志（优+）.ruleToc.chapterList: 无法识别的选择器片段 'dt,.maglistbox'，需人工改写 -> .catalog-section-title,.article-title a||.maglistbox dt,.maglistbox dl dd a
-松鹤庭沐（优）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookInfo
 松鹤庭沐（优）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 松鹤庭沐（优）.ruleSearch.bookUrl: 不支持的混合 JS 规则，需人工改写 -> $.bid
 <js>1100000000+parseInt(result)</js>
@@ -7027,13 +7029,13 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-松鹤庭沐（优）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.categoryInfoV4
+松鹤庭沐（优）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.categoryInfoV4
 ##\d.*?\:(.*?)\:.*?(,|$)##$1$2}}
 {{$.updateInfo##已更新至.*##连载中}}
 ##小说,
-松鹤庭沐（优）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️   标签：'+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
+松鹤庭沐（优）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️   标签：'+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
 <p>🔖   简介：{{$.summary}}</p>
-松鹤庭沐（优）.ruleBookInfo.kind: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.userscore}}分
+松鹤庭沐（优）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.userscore}}分
 {{$.subject}}
 {{java.getString('$.isfinish')=='true'?'已完结':'连载中'}}
 {{java.put('time',String(java.timeFormat(java.getString('$.lastUpdatetime')*1000)).replace(/\//g,'-').replace(/\s.*/,''))}}
@@ -7066,11 +7068,26 @@ result;
 灵感小说（优）.searchUrl: searchUrl 请求选项不是合法 JSON
 无忧书城（优）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 无忧书城（优）.ruleContent.content: 仅支持分类和最新章节的静态 && 组合，需人工改写 -> .content@html&&id.neirong@html
+白浅小说（优）: ruleBookInfo.init 的 @put 解析失败，bookDetail 字段需人工改写 -> @put:{n:"[property$=book_name]@content",
+a:"[property$=author]@content",
+k:"[property~=category|status|update_time]@content",
+w:"p.booktag@span.0@text",
+l:"[property$=latest_chapter_name]@content",
+i:"p.bookintro@text",
+c:"[property$=image]@content"}
+@js:java.log(baseUrl)
 白浅小说（优）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 白浅小说（优）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> a.0@href
 @js:
 var go=/go/.test(result);
 go?result.replace('go/',"book_"):result;
+白浅小说（优）.ruleBookInfo.name: 规则使用 @put/@get 变量，需人工改写 -> @get:{n}
+白浅小说（优）.ruleBookInfo.author: 规则使用 @put/@get 变量，需人工改写 -> @get:{a}
+白浅小说（优）.ruleBookInfo.coverUrl: 规则使用 @put/@get 变量，需人工改写 -> @get:{c}
+白浅小说（优）.ruleBookInfo.intro: 规则使用 @put/@get 变量，需人工改写 -> @get:{i}
+白浅小说（优）.ruleBookInfo.kind: 规则使用 @put/@get 变量，需人工改写 -> @get:{k}
+白浅小说（优）.ruleBookInfo.wordCount: 规则使用 @put/@get 变量，需人工改写 -> @get:{w}
+白浅小说（优）.ruleBookInfo.lastChapter: 规则使用 @put/@get 变量，需人工改写 -> @get:{l}
 南极小说（优）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> data
 南极小说（优）.ruleSearch.bookUrl: 动态模板与正则清洗组合，需人工改写 -> https://novel.html5.qq.com/qbread/api/novel/bookInfo?resourceId={{$..docId##.*_}}
 南极小说（优）.ruleToc.chapterUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> serialID
@@ -7079,8 +7096,8 @@ let data=JSON.stringify({ContentAnchorBatch:[{BookID:baseUrl.match(/bookId=(\d+)
 let option={"method":"POST","body":data}
 "/be-api/content/ads-read,"+JSON.stringify(option)
 南极小说（优）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> /qbread/api/book/all-chapter?bookId={{$..resourceID}}
-南极小说（优）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> 连载{{$..is_finished}}完结,{{$..tag_views##\s##,}}##连载1|0完结
-南极小说（优）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;{{$..summary}}
+南极小说（优）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> 连载{{$..is_finished}}完结,{{$..tag_views##\s##,}}##连载1|0完结
+南极小说（优）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;{{$..summary}}
 &lrm;
 标签：{{$..tag##\|##&nbsp;}}##\n&lrm;\n标签：$
 南极小说（优）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{java.getString('$.isfinish')=='true'?'完结':'连载'}},{{$..subject}},{{String(java.timeFormat(java.getString("$..lastSerialUpdateTime")*1000)).replace(/\//g,"\-")}},{{$..userscore}}分
@@ -7106,7 +7123,7 @@ var c = "s.jpg";
 var d = "/";
 var coverUrl = b + a + d + id + d + id + c;
 java.log(coverUrl);
-大美书网（优）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;&nbsp;
+大美书网（优）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> &nbsp;&nbsp;
 📕书名：{{@css:body > div.container > div.content > div.book.pt10 > div.bookinfo > h1.booktitle@text}}
 ✏️作者：{{@css:body > div.container > div.content > div.book.pt10 > div.bookinfo > p.booktag > a.red@text}}{{'\n'+'​'}}
 🏷相关标签：{{@css:body > div.container > div.content > div.book.pt10 > div.bookinfo > p.booktag > span.red@text}} | 字数：{{@@.booktag@.blue.0@text}} | 阅读量：{{@@class.booktag@.blue.1@text##阅读量：}}
@@ -7990,12 +8007,12 @@ Put(data);
 奇书网吧（导）: 缺少阅读字段 chapterList.list, chapterList.title, chapterList.url, chapterContent.content
 知轩藏书（导）: 缺少阅读字段 chapterList.list, chapterList.title, chapterList.url, chapterContent.content
 知轩藏书（导）.ruleSearch.coverUrl: 动态模板与正则清洗组合，需人工改写 -> {{@@a.0@href##book##images/cover}}##html##jpg
-知轩藏书（导）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> {{@@.pinjia@text##^|\n##🍃}}
+知轩藏书（导）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> {{@@.pinjia@text##^|\n##🍃}}
 👻  简介：
 {{@@.section@p.1@text##(^|[。！；？]+[”」）】]?)##$1<br>}}##【.*】：
 请看小说（导）: 缺少阅读字段 chapterList.list, chapterList.title, chapterList.url, chapterContent.content
 爱去小说（导+）: 缺少阅读字段 chapterList.url, chapterContent.content
-苦瓜书盘（导）.ruleToc.chapterName: 不支持的 JSON 插值，需人工改写 -> {{'💬地址栏下载'}}{{@@text}}
+苦瓜书盘（导）.ruleToc.chapterName: 不支持的 HTML 插值，需人工改写 -> {{'💬地址栏下载'}}{{@@text}}
 苦瓜书盘（导）.ruleSearch.author: 不支持的混合 JS 规则，需人工改写 -> tag.a.0@href
 <js>java.ajax (result)</js>
 id.news_details@tag.li.0@text
@@ -8066,7 +8083,7 @@ a
 <js>
 result.split("\n").map(x=>'<img src="'+x+'">').join("\n")
 </js>
-拷贝漫画（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$..display}},{{$..theme}}##.*?name":"(.*?)".*?|\,.*\]##$1
+拷贝漫画（优+++）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$..display}},{{$..theme}}##.*?name":"(.*?)".*?|\,.*\]##$1
 再看漫画（优+++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 再看漫画（优+++）.ruleSearch.bookList: 无法识别的 JSONPath，需人工改写 -> @Json:data.list
 再看漫画（优+++）.ruleBookInfo.name: 无法识别的 JSONPath，需人工改写 -> @Json:data.comicInfo.title
@@ -11799,7 +11816,7 @@ if (S("$.meta.series_id")) {
 哔哩哔哩（优+++）.ruleSearch.author: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.author||$.uname##</*em.*?>
 哔哩哔哩（优+++）.ruleSearch.coverUrl: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.pic||$.cover||$.user_cover||$.cover||$.image_urls[0]||$.uface||$.upic
 哔哩哔哩（优+++）.ruleSearch.intro: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.description||$.desc||$.usign##</*em.*?>
-哔哩哔哩（优+++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{S("$.type")=="live_room"?"📺直播间":""}}
+哔哩哔哩（优+++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{S("$.type")=="live_room"?"📺直播间":""}}
 ,{{S("$.type")=="article"?"📖专栏":""}},{{S("$.type")=="live_user"?"📺主播":""}}
 ,{{S("$.type")=="bili_user"?"👤用户":""}}
 {{S("$.fans")?"粉丝："+formatCount(S("$.fans")):""}}
@@ -11809,7 +11826,7 @@ if (S("$.meta.series_id")) {
 ,{{S("$.media_score.score")?S("$.media_score.score")+"分":""}},{{$.styles}},{{$.areas}},
 🕑 {{S("$.duration")}},👍🏻 {{formatCount(S("$.like"))}},👁 {{formatCount(S("$.play||$.view"))}},🗯 {{formatCount(S("$.danmaku||$.reply"))}}
 ##🕑 ,|👍🏻 ,|👁 ,|🗯$|</*em.*?>|,0分
-哔哩哔哩（优+++）.ruleSearch.lastChapter: 动态模板与正则清洗组合，需人工改写 -> {{$.live_time##0000-00-00.*}}{{S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")?java.timeFormat(Number(S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")+"000")):""}}
+哔哩哔哩（优+++）.ruleSearch.lastChapter: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.live_time##0000-00-00.*}}{{S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")?java.timeFormat(Number(S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")+"000")):""}}
 哔哩哔哩（优+++）.ruleBookInfo.author: JS 含未适配的表达式或外部依赖，需人工改写 -> $.owner.name||$.author.name
 <js>
 if(/acc\/info/.test(baseUrl)){
@@ -11854,8 +11871,8 @@ result
 <js>##(?:(?:<br>)|\n){3,}—————————————</js>
 <js>##(?:(?:<br>)|\n){3,}##<br></js>
 ##null
-哔哩哔哩（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{if(S("$.publish.is_finish")=="0"){"连载"};if(S("$.publish.is_finish")=="1"){"完结"};}},{{$.areas[*].name}},{{$.type_name}},{{S("$.rating.score")?S("$.rating.score")+"分":""}},{{$.styles}},{{/article|opus\/de/.test(baseUrl)?"":getSeachType(S("$.type"))}},{{$.payment.tip}},{{$.vip.label.text}},{{$.sex##保密}},{{$.official.title}},{{$.tname_v2&&$.tname}},合集共{{$.ugc_season.ep_count}}个视频,所属合集：{{$.ugc_season.title||$.list.name}}##所属合集：$|合集共个视频
-哔哩哔哩（优+++）.ruleToc.updateTime: 动态模板与正则清洗组合，需人工改写 -> 👤{{$..root.member.uname||$.member.uname}}   {{$..root.reply_control.time_desc||$.reply_control.time_desc}}  {{S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")?java.timeFormat(Number(S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")+"000")):""}}   时长：{{$.desc}}{{$.modules.module_dynamic.additional..title&&$.modules.module_dynamic.major.opus.summary.text##\n## | }}##👤\s+|👤\s*$|时长：(?!\d)
+哔哩哔哩（优+++）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{if(S("$.publish.is_finish")=="0"){"连载"};if(S("$.publish.is_finish")=="1"){"完结"};}},{{$.areas[*].name}},{{$.type_name}},{{S("$.rating.score")?S("$.rating.score")+"分":""}},{{$.styles}},{{/article|opus\/de/.test(baseUrl)?"":getSeachType(S("$.type"))}},{{$.payment.tip}},{{$.vip.label.text}},{{$.sex##保密}},{{$.official.title}},{{$.tname_v2&&$.tname}},合集共{{$.ugc_season.ep_count}}个视频,所属合集：{{$.ugc_season.title||$.list.name}}##所属合集：$|合集共个视频
+哔哩哔哩（优+++）.ruleToc.updateTime: 不支持带作用域或正则的动态模板，需人工改写 -> 👤{{$..root.member.uname||$.member.uname}}   {{$..root.reply_control.time_desc||$.reply_control.time_desc}}  {{S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")?java.timeFormat(Number(S("$.pubtime||$.meta.ptime||$.pubdate||$.pub_time")+"000")):""}}   时长：{{$.desc}}{{$.modules.module_dynamic.additional..title&&$.modules.module_dynamic.major.opus.summary.text##\n## | }}##👤\s+|👤\s*$|时长：(?!\d)
 哔哩哔哩（优+++）.ruleExplore.author: JS 含未适配的表达式或外部依赖，需人工改写 -> $.owner.name||$.member.uname||$.upper.name||$.modules.module_author.name||$.uname||$.author_name||$.author.name
 <js>
 if(/relation/.test(baseUrl)){
@@ -12395,7 +12412,7 @@ try {
 "请刷新尝试播放";
 咕咕番剧（优+++）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> //div[@class="cover"]/@style
 @js: result.match(/url\(["']?([^"')]+)["']?\)/)[1];
-咕咕番剧（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> {{book.name + "  简介:"}}
+咕咕番剧（优+++）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> {{book.name + "  简介:"}}
 {{//div[@id="height_limit"]/text()##。(?!["'“”‘’《》〈〉［］｛｝【】〖〗〔〕『』「」。])##。
 }}
 爱听短剧（优+++）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
@@ -12482,7 +12499,7 @@ result = __all.filter(function (__it) {
 @js:'第'+parseInt(result)+'集'
 西瓜短剧（优+++）.ruleToc.chapterUrl: 不支持的动态模板，需人工改写 -> https://www.xgshort.com/api/video/url/query,{"method":"POST","body":"{\"type\":\"episode\",\"accessKey\":\"{{$.episodeAccessKey}}\"}","headers":{"Content-Type":"application/json"}}
 西瓜短剧（优+++）.ruleContent.content: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.data.urls[0].cdnUrl||$.data.urls[0].ossUrl
-西瓜短剧（优+++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.data.seriesInfo.channeName}}
+西瓜短剧（优+++）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.data.seriesInfo.channeName}}
 👀{{$.data.seriesInfo.playCount}}播放
 {{$.data.seriesInfo.updateStatus}}
 {{$.data.seriesInfo.tags##[\[\]]}}
@@ -12612,7 +12629,7 @@ if(book.durChapterIndex==chapter.index){
 		java.toast('正在加载视频\n视频加载较慢，请耐心等待')
 	}
 '【刷新正文】播放\n✅直链:\n'+$.contentUrl
-聪明视频（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@.badge.0@text}}
+聪明视频（优+）.ruleSearch.kind: 不支持的 HTML 插值，需人工改写 -> {{@@.badge.0@text}}
 {{@@.badge-success@text##共.+集}}
 榴莲影视（优）.ruleToc.chapterList: 不支持的混合 JS 规则，需人工改写 -> <js>
 all=""
@@ -12783,7 +12800,6 @@ return errorMessage ? "获取音频失败：" + errorMessage : "未找到音频�
 连载{{$.creation_status}}完结
 {{$.sub_info}}
 番茄听书（优+++）.ruleBookInfo.lastChapter: 无法确定时间戳来源，需人工改写 -> {{$.last_chapter_title}} • {{java.timeFormat(java.getString('last_chapter_update_time')*1000)}}
-懒人听书（优+++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookDetail
 懒人听书（优+++）.ruleSearch.bookList: 不支持的混合 JS 规则，需人工改写 -> <js>
 if(/getResourceList/.test(baseUrl)&&/pageNum=1/.test(baseUrl)){
   bookIds = JSON.parse(result).bookIds;
@@ -12794,7 +12810,7 @@ if(/getResourceList/.test(baseUrl)&&/pageNum=1/.test(baseUrl)){
 else{result = result;}
 </js>
 $..list[*]||$.books[*]
-懒人听书（优+++）.ruleBookInfo.name: 规则使用 @put/@get 变量，需人工改写 -> $.name@put:{n: $.sections, entityType: $..entityType}
+懒人听书（优+++）.ruleBookInfo.name: JSON 根节点内仅支持静态相对字段，需人工改写 -> $.name@put:{n: $.sections, entityType: $..entityType}
 懒人听书（优+++）.ruleToc.chapterUrl: 不支持的 JSON 插值，需人工改写 -> https://m.lrts.me/ajax/getListenPath?entityId={{baseUrl.match(/bookId=(\d+)/)[1]}}&entityType={{java.get("entityType")}}&opType=1&sections=[{{$.section}}]&type=0&section={{$.section}}&id={{$.id}},{"headers":{"cookie": "token=d0b4b76419aa2214f5d83e5db0a48deb629b6ab9c06bf66262458e0f0c22ce9a05479e7f1a1e2f8be9686f62a3def922b6b93cc67b00e0cf075b9b282231ed0ca2067c81ff60a19a3b8ca82fda10fd22c9f36c8c1a83971abaec49a2151801e6; token.sig=Mdac4MFXCTiXnfVjWCgrh525NjE"}}
 懒人听书（优+++）.ruleToc.nextTocUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 n = java.getString('$.sections')|java.get('n');
@@ -12822,11 +12838,12 @@ yp_url = "https://music.163.com/song/media/outer/url?id=1817544979";
 if(!/VIP/.test(result)&&/会员/.test(result)) 
 result = "💰" + result;
 else result = result;
-懒人听书（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🔔 更新： {{$.update}}
+懒人听书（优+++）.ruleBookInfo.author: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.author}} 演播：{{$.announcer}}
+懒人听书（优+++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> 🔔 更新： {{$.update}}
 📯 演播：{{$.announcer}}
 🏷 标签：{{$.labels[*].name##\n##,}}
 📂 内容简介：{{$.desc}}##(^|[。！？]+[”」）】]?)##$1<br>
-懒人听书（优+++）.ruleBookInfo.kind: JS 含未适配的表达式或外部依赖，需人工改写 -> {{$.type}}
+懒人听书（优+++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.type}}
 {{$.tags[*].name##支持听读劵}}
 {{$.lastUpdateTime}}
 @js:
@@ -13271,7 +13288,7 @@ data.squrl || data.squrl_backup || data.hqurl || data.hqurl_backup || data.lqurl
 @js:String(result)||"🎶 酷我音乐"
 酷我音乐（优）.ruleBookInfo.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> $.img
 @js:book.coverUrl||result
-酷我音乐（优）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>{{$.desc&&$.info}}
+酷我音乐（优）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> <br>{{$.desc&&$.info}}
 ##^\s*$##{{$.name}}
 酷我音乐（优）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> {$.listencnt}播放&&$.tag
 酷我音乐（优）.ruleBookInfo.wordCount: JS 含未适配的表达式或外部依赖，需人工改写 -> $.total||$.num
@@ -13846,7 +13863,7 @@ else{result}
 <js>
 String(result).replace(/\[标签:|状态:| 刷新时间:|\s*\]/g,"").split(/[,　]/);
 </js>
-起点图子（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &#10;{{@@class.media-body@tbody@tr[!0,4]@text##标签:|状态:}}{{'\n简介：'}}{{@@class.panel-body.0@p@html}}{{@@class.panel panel-info@class.table-responsive@tbody@html##^##↓荣誉徽章↓}}
+起点图子（优+）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> &#10;{{@@class.media-body@tbody@tr[!0,4]@text##标签:|状态:}}{{'\n简介：'}}{{@@class.panel-body.0@p@html}}{{@@class.panel panel-info@class.table-responsive@tbody@html##^##↓荣誉徽章↓}}
 百度网盘（优++）.ruleSearch.bookUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
 name="{{$.path}}";
 all=encodeURIComponent('["'+name+'"]');
@@ -13868,7 +13885,7 @@ result="https://pan.baidu.com/api/filemetas?target="+all+"&text=1&channel=chunle
 num="{{$.size}}".match(/\d+/)[0];
 String(Number(num)/1024).match(/(\d+\.\d{0,2})/)[1]+"Kb"
 </js>
-百度网盘（优++）.ruleSearch.wordCount: 动态模板与正则清洗组合，需人工改写 -> {{java.getString("$.isdir")==1?"文件夹":""}}{{$.server_filename##.*\.([a-zA-Z]+)##$1###}}
+百度网盘（优++）.ruleSearch.wordCount: 不支持带作用域或正则的动态模板，需人工改写 -> {{java.getString("$.isdir")==1?"文件夹":""}}{{$.server_filename##.*\.([a-zA-Z]+)##$1###}}
 百度网盘（优++）.ruleSearch.lastChapter: 无法确定时间戳来源，需人工改写 -> <js>java.timeFormat("{{$.server_ctime}}000")</js>
 百度网盘（优++）.ruleBookInfo.intro: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
 if(java.getString("$.info[*].isdir")==1){
@@ -13900,7 +13917,6 @@ String(book.customIntro).match(/去空行/)?result=result:result.replace(/(—.*
 百度贴吧（优+）.ruleSearch.intro: 仅支持分类和最新章节的静态 && 组合，需人工改写 -> class.p_content@text&&class.p_title@a@text
 吾爱破解（优+）.ruleExplore.bookUrl: 缺少静态选择器，需人工改写 -> ##content_menu[^=]*="(?:[^=]*=){5,6}"(thread.*?)"##$1###
 酷安应用（优+）: header 不是受支持的静态对象
-酷安应用（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 酷安应用（优+）.ruleSearch.name: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.origTitle||$.title
 酷安应用（优+）.ruleToc.chapterList: 不支持的混合 JS 规则，需人工改写 -> <js>
 if(!/^\{"data":\[/.test(result)){
@@ -13908,7 +13924,7 @@ if(!/^\{"data":\[/.test(result)){
 	}
 </js>
 $.[*]
-酷安应用（优+）.ruleToc.chapterName: 动态模板与正则清洗组合，需人工改写 -> {{$.data.username||$.data.title}}▪{{java.getString("$.data.dateline")!=""?formatDate(java.getString("$.data.dateline")):""}}##▪$
+酷安应用（优+）.ruleToc.chapterName: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.data.username||$.data.title}}▪{{java.getString("$.data.dateline")!=""?formatDate(java.getString("$.data.dateline")):""}}##▪$
 酷安应用（优+）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
 if(!/apk\/detail/.test(baseUrl)){
     let id = "{{$.data.id}}";
@@ -13958,7 +13974,7 @@ html += "{{$.data.title}}▪发布::https://api.coolapk.com/v6/page/dataList?url
 html += "{{$.data.title}}▪热度::https://api.coolapk.com/v6/page/dataList?url=#/feed/apkCommentList?id={{$.data.id}}&sort=popular&title=热度排序&page={\{page}}&lastItem=\n"
    	}
 </js>
-酷安应用（优+）.ruleBookInfo.intro: JS 含未适配的表达式或外部依赖，需人工改写 -> <p>☼版本号:{{$.version}}</p>
+酷安应用（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>☼版本号:{{$.version}}</p>
 <p>☉最近更新：{{$.changehistory##\n.*}}</p>
 <p>☪︎{{$.apksize}}/{{$.downCount}}下载/{{$.followCount}}人关注/{{$.commentCount}}人评论/{{$.language}}</p>
 <br>&lrm;<br>
@@ -14682,7 +14698,7 @@ b="";
 result > 50?b=" 🔥 ":b=" ❄️ ";
 java.getString('$.last_chapter_time').slice(0,10)+b+a;
 </js>
-爱推书君（优）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>{{$.tag&&$.second_type_name##^|\s##🏷}}{{'\n&lrm;\n'}}
+爱推书君（优）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> <br>{{$.tag&&$.second_type_name##^|\s##🏷}}{{'\n&lrm;\n'}}
 {{$.info##(^|[。！？……]+[”」）】》]?)##$1<br>}}
 爱发电网（优）.ruleToc.chapterList: 不支持的混合 JS 规则，需人工改写 -> $.data.list
 <js>
@@ -15558,21 +15574,18 @@ if(dt)book.putVariable(dt==1?"动":"静",',{"webView":true}');lr
 通用书源（写）.ruleBookInfo.kind: 未适配的阅读 API 或复合脚本，需人工改写 -> @js:java.get("v")
 通用书源（写）.ruleBookInfo.wordCount: 规则使用 @put/@get 变量，需人工改写 -> @get:{s}
 通用书源（写）.ruleBookInfo.lastChapter: 规则使用 @put/@get 变量，需人工改写 -> @get:{z}
-霸王游戏（优）.searchUrl: searchUrl 需要 WebView，未自动转换
 霸王游戏（优）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 if(book.durChapterIndex==chapter.index){
 		java.startBrowser(baseUrl,title)
 		java.toast('正在加载视频\n视频加载较慢，请耐心等待')
 	}
 '<p>【刷新正文】播放<br>或者【点击章节链接】跳转到浏览器播放</p>'
-霸王街机（优）.searchUrl: searchUrl 需要 WebView，未自动转换
 霸王街机（优）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 if(book.durChapterIndex==chapter.index){
 		java.startBrowser(baseUrl,title)
 		java.toast('正在加载视频\n视频加载较慢，请耐心等待')
 	}
 '<p>【刷新正文】播放<br>或者【点击章节链接】跳转到浏览器播放</p>'
-盒子游戏（优）.searchUrl: searchUrl 需要 WebView，未自动转换
 盒子游戏（优）.ruleContent.content: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 if(book.durChapterIndex==chapter.index){
 		java.startBrowser(baseUrl,title)
@@ -16142,7 +16155,6 @@ list
 📜简      介：
 {{@@class.intro@text}}{{'\n'+'​'}}
 {{@@id.book-intro-detail@html}}
-起点中文（优+++）.searchUrl: searchUrl 需要 WebView，未自动转换
 起点中文（优+++）.ruleToc.chapterList: JS 含未适配的表达式或外部依赖，需人工改写 -> @css:
 #allCatalog>.catalog-volume>label,
 #allCatalog>.catalog-volume>ul
@@ -16187,7 +16199,7 @@ for (i in $) {
     }
 }
 list
-起点中文（优+++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;&nbsp;
+起点中文（优+++）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> &nbsp;&nbsp;
 📕书      名：{{@@.book-info-top@id.bookName@text}}
 ✏️作      者：{{@@.book-meta@.author@text##[作者:]*}}{{'\n'+'​'}}
 
@@ -16363,7 +16375,7 @@ chapterList
 起点中文（优++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://vipreader.qidian.com/ajax/book/category?_csrfToken={{cookie.getKey("https://qidian.com","_csrfToken")}}&bookId={{baseUrl.match(/book\/(\d+)/)[1];}}
 起点中文（优++）.ruleBookInfo.intro: 仅支持分类和最新章节的静态 && 组合，需人工改写 -> class.item.1@html&&class.detail__summary auto-tr auto-click-tr@html##([。！？”])##$1
 $1
-起点中文（优++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@.detail__header-detail__time@text##更新时间\s*##}}{{@@[property$=description]@html##------.*?------|\<br\/?>|\<p[^>]*>|\<\/p>##
+起点中文（优++）.ruleBookInfo.kind: 不支持插值内部的正则清洗，需人工改写 -> {{@@.detail__header-detail__time@text##更新时间\s*##}}{{@@[property$=description]@html##------.*?------|\<br\/?>|\<p[^>]*>|\<\/p>##
 ##\s*\(.*?\)$##}}"
 起点中文（优++）.ruleBookInfo.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> {{@@[property$=chapter_name]@content##正文卷.|正文.|VIP卷.|默认卷.|卷_|VIP章节.|免费章节.|章节目录.|最新章节.|[\(（【].*?[求含理更谢乐发推票盟补加字].*?[】）\)]}}･{{@@[property$=update_time]@content##\s.*}}@js:result
 .replace("••","")
@@ -16416,7 +16428,6 @@ body
 起点小说（优++）.ruleExplore.bookList: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.data.records||$.data.list
 起点小说（优++）.ruleSearch.coverUrl: 缺少静态选择器，需人工改写 -> ##href="//m.qidian.com/chapter/(\d+)/0/"##https://bookcover.yuewen.com/qdbimg/349573/$1/180###
 起点小说（优++）.ruleBookInfo.coverUrl: 不支持的动态模板，需人工改写 -> https://bookcover.yuewen.com/qdbimg/349573/{{baseUrl.match(/(\d+)/)[1]}}
-起点标签（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookInfo
 起点标签（优++）.ruleSearch.bookUrl: 动态模板与正则清洗组合，需人工改写 -> https://bookshelf.html5.qq.com/qbread/api/novel/intro-info?bookid={{$.docId##.*_}}
 起点标签（优++）.ruleToc.chapterUrl: 不支持的 JSON 插值，需人工改写 -> https://novel.html5.qq.com/be-api/content/ads-read,{
 	"method": "POST",
@@ -16449,21 +16460,21 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-起点标签（优++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.tag_views##\s+##,}}
+起点标签（优++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.tag_views##\s+##,}}
 {{java.getString('$.is_finished')==1?'已完结':'连载中'}}
-起点标签（优++）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
+起点标签（优++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
 <p>{{$.summary}}</p>
-起点标签（优++）.ruleBookInfo.kind: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.userscore}}分
+起点标签（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.userscore}}分
 {{$.subject}}
 {{java.getString('$.isfinish')=='true'?'已完结':'连载中'}}
 {{java.put('time',String(java.timeFormat(java.getString('$.lastUpdatetime')*1000)).replace(/\//g,'-').replace(/\s.*/,''))}}
-起点标签（优++）.ruleBookInfo.lastChapter: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
+起点标签（优++）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
 起点中文（优++）.ruleSearch.bookUrl: 动态模板与正则清洗组合，需人工改写 -> {{@@a.0@href##chapter##book}}##\/0\/
 
 起点中文（优++）.ruleToc.chapterList: 无法识别的选择器片段 'a,._chapterBar_fps9g_592'，需人工改写 -> .y-list__item@a,._chapterBar_fps9g_592
 起点中文（优++）.ruleSearch.intro: 无法识别的选择器片段 'h2+p'，需人工改写 -> h2+p@html
 起点中文（优++）.ruleSearch.kind: 无法识别的选择器片段 'p[-3:]'，需人工改写 -> p[-3:]@text
-起点中文（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 
+起点中文（优++）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> 
 &nbsp;
 📖 书名：{{@@[property="og:title"]@content}}
 👤 作者：{{@@[property="og:novel:author"]@content}}
@@ -16482,7 +16493,6 @@ $6:$5}}
 @js:
 result=(result.match(/首发时间: (.*)章节字数/) || ["",""])[1];
 result;
-起步新榜（优++）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookInfo
 起步新榜（优++）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 起步新榜（优++）.ruleSearch.bookUrl: 不支持的混合 JS 规则，需人工改写 -> $.bid
 <js>1100000000+parseInt(result)</js>
@@ -16522,17 +16532,17 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-起步新榜（优++）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.categoryInfoV4
+起步新榜（优++）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.categoryInfoV4
 ##\d.*?\:(.*?)\:.*?(,|$)##$1$2}}
 {{$.updateInfo##已更新至.*##连载中}}
 ##小说,
-起步新榜（优++）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
+起步新榜（优++）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
 <p>{{$.summary}}</p>
-起步新榜（优++）.ruleBookInfo.kind: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.userscore}}分
+起步新榜（优++）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.userscore}}分
 {{$.subject}}
 {{java.getString('$.isfinish')=='true'?'已完结':'连载中'}}
 {{java.put('time',String(java.timeFormat(java.getString('$.lastUpdatetime')*1000)).replace(/\//g,'-').replace(/\s.*/,''))}}
-起步新榜（优++）.ruleBookInfo.lastChapter: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
+起步新榜（优++）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
 起步新榜（优++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> $..bid
 @js:
 s = result
@@ -16820,9 +16830,9 @@ body
 .replace(/\[|。/,'')
 .replace(/第([零一二两三四五六七八九十百千]+)章/g,java.toNumChapter(result))
 ##(章)([^\s]+)(\s·)##$1 $2$3
-轻菠萝包（优++）.ruleToc.chapterName: 动态模板与正则清洗组合，需人工改写 -> {{@@span.icn@text####🖼️}}{{@@h3.catalog-title@text||@@a@ownText}}
+轻菠萝包（优++）.ruleToc.chapterName: 不支持插值内部的正则清洗，需人工改写 -> {{@@span.icn@text####🖼️}}{{@@h3.catalog-title@text||@@a@ownText}}
 轻菠萝包（优++）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> text.点击阅读@href
-轻菠萝包（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>{{@@a.highlight@span.text@text##(^|[\n])##🏷️}}
+轻菠萝包（优++）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> <br>{{@@a.highlight@span.text@text##(^|[\n])##🏷️}}
 {{'&lrm;'}}
 {{@@p.introduce@text##(^|[\s]+)##<br>}}
 轻菠萝包（优++）.ruleExplore.author: 无法识别的选择器片段 'a[id][target]'，需人工改写 -> a[id][target]@text
@@ -16954,8 +16964,8 @@ let data=JSON.stringify({ContentAnchorBatch:[{BookID:baseUrl.match(/bookId=(\d+)
 let option={"method":"POST","body":data}
 "/be-api/content/ads-read,"+JSON.stringify(option)
 企鹅浏览（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> /qbread/api/book/all-chapter?bookId={{$..resourceID}}
-企鹅浏览（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> 连载{{$..is_finished}}完结,{{$..tag_views##\s##,}}##连载1|0完结
-企鹅浏览（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;{{$..summary}}
+企鹅浏览（优+）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> 连载{{$..is_finished}}完结,{{$..tag_views##\s##,}}##连载1|0完结
+企鹅浏览（优+）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;{{$..summary}}
 &lrm;
 标签：{{$..tag##\|##&nbsp;}}##\n&lrm;\n标签：$
 企鹅浏览（优+）.ruleBookInfo.kind: 不支持的 JSON 插值，需人工改写 -> {{java.getString('$.isfinish')=='true'?'完结':'连载'}},{{$..subject}},{{String(java.timeFormat(java.getString("$..lastSerialUpdateTime")*1000)).replace(/\//g,"\-")}},{{$..userscore}}分
@@ -16980,7 +16990,7 @@ let data = JSON.stringify({
 let option = {"method":"POST","body":data}
 "https://novel.html5.qq.com/be-api/content/ads-read,"+JSON.stringify(option)
 企鹅浏览（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://novel.html5.qq.com/qbread/api/book/all-chapter?bookId={{book.kind}}
-企鹅阅读（优+）.ruleSearch.bookUrl: 动态模板与正则清洗组合，需人工改写 -> https://bookshelf.html5.qq.com/qbread/api/novel/intro-info?bookid={{$.docId##.*_}}&channel=0510&noSame=1&withHistory,{"headers":{"Referer":"https://bookshelf.html5.qq.com/kdread/adread/catalog?resourceid={{$.docId##.*_}}&sort=desc&traceid=0024001"}}
+企鹅阅读（优+）.ruleSearch.bookUrl: 不支持带作用域或正则的动态模板，需人工改写 -> https://bookshelf.html5.qq.com/qbread/api/novel/intro-info?bookid={{$.docId##.*_}}&channel=0510&noSame=1&withHistory,{"headers":{"Referer":"https://bookshelf.html5.qq.com/kdread/adread/catalog?resourceid={{$.docId##.*_}}&sort=desc&traceid=0024001"}}
 企鹅阅读（优+）.ruleToc.chapterUrl: 不支持的 JSON 插值，需人工改写 -> https://novel.html5.qq.com/be-api/content/ads-read,{
 	"method": "POST",
 	"body": {
@@ -16996,11 +17006,11 @@ let option = {"method":"POST","body":data}
 }
 企鹅阅读（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://bookshelf.html5.qq.com/qbread/api/book/all-chapter?bookId={{$..resourceID}}@put:{bid:$..resourceID},{"headers":{"Referer":"https://bookshelf.html5.qq.com/qbread"}}
 企鹅阅读（优+）.ruleExplore.bookUrl: 不完整的模板，需人工改写 -> https://bookshelf.html5.qq.com/qbread/api/novel/intro-info?bookid={{$.resourceID}}&channel=0510&noSame=1&withHistory,{"headers":{"Referer":"https://bookshelf.html5.qq.com/kdread/adread/catalog?resourceid={{$.resourceID}}&sort=desc&traceid=0024001"}}
-企鹅阅读（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.label_text}}
+企鹅阅读（优+）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.label_text}}
 {{$.tag_views}}
 {{java.getString("is_finished") == 1 ? '已完结': '连载中'}}
 ##\s+##,
-企鹅阅读（优+）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{java.timeFormat(java.getString("$..lastSerialUpdateTime")*1000)}}
+企鹅阅读（优+）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{java.timeFormat(java.getString("$..lastSerialUpdateTime")*1000)}}
 {{$..tag}}##\|##,
 企鹅阅读（优+）.ruleToc.chapterUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
 var bid = baseUrl.match(/\d+/);
@@ -17009,9 +17019,9 @@ java.put('bid', bid);
 </js>
 企鹅阅读（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://ubook.reader.qq.com/api/book/chapter-list?bid={{$.introinfo.book.id}}
 企鹅阅读（优+）.ruleExplore.bookUrl: 不支持的动态模板，需人工改写 -> https://detailadr.reader.qq.com/v7_8_7/nativepage/book/detail?bid={{$..bid}}
-企鹅阅读（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{java.getString('$.finished')=='true'?'完结':'连载'}}
+企鹅阅读（优+）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{java.getString('$.finished')=='true'?'完结':'连载'}}
 {{$..shortName##小说}}
-企鹅阅读（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;
+企鹅阅读（优+）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;
 🕰  更新：{{$.chapinfo.lastChapterUpdateTime##\s.*}}
 🌟  书架：{{$.introinfo..number##\n.*}}
 🏷️  标签：{{$.bookTags..tagshortname##\n##·}}
@@ -17019,7 +17029,7 @@ java.put('bid', bid);
 {{$.introinfo.book.intro}}
 🍚  书评：
 👤：{{$..commentlist..content##\n##<p>👤：}}##\[emot.*\]
-企鹅阅读（优+）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.introinfo..scoretext}}
+企鹅阅读（优+）.ruleBookInfo.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.introinfo..scoretext}}
 {{java.getString('$.introinfo.book.finished')==1?'完结':'连载'}}
 {{$.cate2Info.cate2Name}}
 {{$.cate3Info.cate3Name}}
@@ -17056,7 +17066,6 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-企鹅阅读（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookInfo
 企鹅阅读（优+）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 企鹅阅读（优+）.ruleSearch.bookUrl: 不支持的混合 JS 规则，需人工改写 -> $.bid
 <js>1100000000+parseInt(result)</js>
@@ -17092,13 +17101,13 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-企鹅阅读（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.categoryInfoV4
+企鹅阅读（优+）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.categoryInfoV4
 ##\d.*?\:(.*?)\:.*?(,|$)##$1$2}}
 {{$.updateInfo##已更新至.*##连载中}}
 ##小说,
-企鹅阅读（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️   标签：'+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
+企鹅阅读（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️   标签：'+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
 <p>🔖   简介：{{$.summary}}</p>
-企鹅阅读（优+）.ruleBookInfo.kind: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.userscore}}分
+企鹅阅读（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.userscore}}分
 {{$.subject}}
 {{java.getString('$.isfinish')=='true'?'已完结':'连载中'}}
 {{java.put('time',String(java.timeFormat(java.getString('$.lastUpdatetime')*1000)).replace(/\//g,'-').replace(/\s.*/,''))}}
@@ -17184,7 +17193,7 @@ for (i in $) {
 }
 list
 书旗小说（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> class.operates clear@li.1@a@href||text.目录@href
-书旗小说（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;&nbsp;
+书旗小说（优+）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> &nbsp;&nbsp;
 📕书        名：{{@css:span.bname@text}}
 ✏️作        者：{{@css:div.bauthor > a@text}}{{'\n'+'​'}}
 🔖类        型：{{@@class.lastchapter clear@li.0@text}}
@@ -17215,7 +17224,6 @@ function p(e) {
 }
 java.base64Decode(p(result))
 书旗小说（优+）.ruleExplore.bookUrl: 未适配的阅读 API 或复合脚本，需人工改写 -> $.bid<js>java.put('bid',result);'https://t.shuqi.com/book/'+result+'.html'</js>
-松鹤阅读（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookInfo
 松鹤阅读（优+）.searchUrl: searchUrl 或请求参数含未适配的 JS 或模板；仅支持 {{key}} 和 {{page}}
 松鹤阅读（优+）.ruleSearch.bookUrl: 不支持的混合 JS 规则，需人工改写 -> $.bid
 <js>1100000000+parseInt(result)</js>
@@ -17251,19 +17259,19 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-松鹤阅读（优+）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{$.categoryInfoV4
+松鹤阅读（优+）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.categoryInfoV4
 ##\d.*?\:(.*?)\:.*?(,|$)##$1$2}}
 {{$.updateInfo##已更新至.*##连载中}}
 ##小说,
-松鹤阅读（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
+松鹤阅读（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
 <p>{{$.summary}}</p>
-松鹤阅读（优+）.ruleBookInfo.kind: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.userscore}}分
+松鹤阅读（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.userscore}}分
 {{$.subject}}
 {{java.getString('$.isfinish')=='true'?'已完结':'连载中'}}
 {{java.put('time',String(java.timeFormat(java.getString('$.lastUpdatetime')*1000)).replace(/\//g,'-').replace(/\s.*/,''))}}
-松鹤阅读（优+）.ruleBookInfo.lastChapter: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
-松鹤阅读（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data.bookInfo
+松鹤阅读（优+）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
 松鹤阅读（优+）.ruleSearch.bookUrl: 不支持的动态模板，需人工改写 -> https://novel.html5.qq.com/qbread/api/novel/bookInfo?resourceId={{book.kind}}
+松鹤阅读（优+）.ruleBookInfo.name: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..resourceName
 松鹤阅读（优+）.ruleToc.chapterUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> $.serialID
 @js:
 let data = JSON.stringify({
@@ -17295,9 +17303,13 @@ function gt(s){
 	return n
 }
 "http://wfqqreader-1252317822.image.myqcloud.com/cover/"+gt(s)+"/"+s+"/b_"+s+".jpg"
-松鹤阅读（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
+松鹤阅读（优+）.ruleBookInfo.author: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..author
+松鹤阅读（优+）.ruleBookInfo.coverUrl: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..picurl
+松鹤阅读（优+）.ruleBookInfo.intro: JSON 根节点内仅支持静态相对字段，需人工改写 -> <p>{{(t=String(java.getString('$.tag'))).length?'🏷️ '+t.replace(/\|/g,', '):''}}</p>{{'\n&lrm;'}}
 <p>{{$.summary}}</p>
-松鹤阅读（优+）.ruleBookInfo.lastChapter: 未适配的阅读 API 或复合脚本，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
+松鹤阅读（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..resourceID
+松鹤阅读（优+）.ruleBookInfo.wordCount: JSON 根节点内仅支持静态相对字段，需人工改写 -> $..contentsize
+松鹤阅读（优+）.ruleBookInfo.lastChapter: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.lastSerialname}} • {{java.get('time')}}
 ️磨铁中文（优+）.ruleToc.chapterName: JS 含未适配的表达式或外部依赖，需人工改写 -> {$.free}{$.name}@js:result.replace('false', '✿·').replace('true', '')##^(正文|VIP章节|最新章节)?(\s+|_)|[\(（【].*[求更谢乐发推票盟].*
 ️磨铁中文（优+）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> icon@js:(result && !result.includes('app_book.png')) ? result.split('?')[0]+'?x-oss-process=style/book_middle' : 'http://1t.click/GPx'
 ️磨铁中文（优+）.ruleSearch.kind: JS 含未适配的表达式或外部依赖，需人工改写 -> {{java.timeFormat(java.getString('lastChapterTime'))}},{{$.categoryVO.name}},{{$.finished}}@js:String(result).replace('true', '完结').replace('false', '连载').replace('\[', '').replace('\]', '')
@@ -17312,13 +17324,6 @@ function gt(s){
 纵横中文（优+）.ruleSearch.kind: 规则内含 JS 表达式，需人工改写 -> {{$.cateFineName&&$.tomeName&&$.catePName&&$.keyword&&$.updateTime}}
 连载{{$.serialStatus}}完结##\<font color\=\"RED\"\>|\<\/font\>
 纵横中文（优+）.ruleSearch.lastChapter: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> chapterName&&updateTime
-纵横中文（优+）.searchUrl: searchUrl 需要 WebView，未自动转换
-纵横中文（优+）.ruleSearch.lastChapter: 不支持的混合 JS 规则，需人工改写 -> class.book-li@a@href<js>java.ajax(result)</js>class.de-update-chapter flex@class.flex--fluid@text
-纵横中文（优+）.ruleBookInfo.intro: 仅支持分类和最新章节的静态 && 组合，需人工改写 -> class.de-header-title@text&&
-class.de-header-author@text&&
-class.tags de-tags@text&&
-class.de-update-chapter flex@class.time JissueTime@text&&
-class.de-summary@span@text
 优谁小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> <js>
 var bookId=java.get('bid');
 var encryptKey="37e81a9d8f02596e1b895d07c171d5c9",user_id="8000000",timestamp=parseInt((new Date).getTime()/1e3);
@@ -17358,7 +17363,7 @@ function p(e) {
 }
 java.base64Decode(p(result))
 优谁小说（优+）.ruleExplore.bookUrl: 未适配的阅读 API 或复合脚本，需人工改写 -> $.bid<js>java.put('bid',result);'http://xiaoshuo.uc.cn/#!/ct/cover/bid/'+result</js>
-优谁小说（优+）.ruleSearch.intro: 动态模板与正则清洗组合，需人工改写 -> 🔖标签：{{$.tags}}
+优谁小说（优+）.ruleSearch.intro: 不支持带作用域或正则的动态模板，需人工改写 -> 🔖标签：{{$.tags}}
 {{$.desc}}##(^|[。！？]+[”」）】]?)##$1<br>
 优谁小说（优+）.ruleSearch.kind: 规则内含 JS 表达式，需人工改写 -> {{$.category}},{{$.status}}
 书耽小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> <js>
@@ -17671,7 +17676,7 @@ result
 "{{$..is_bundle}}"!=""?java.put("is_bundle","{{$..is_bundle}}"):java.put("is_bundle","false");""
 豆瓣阅读（优+）.ruleSearch.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 String(java.getString("$.fixed_price"))==="false"?"免费":"原价:"+(Number(java.getString("$.fixed_price"))/100)+"元"+"💡特价:"+(Number(java.getString("$.price"))/100)+"元"
-豆瓣阅读（优+）.ruleBookInfo.intro: 不支持的 JSON 插值，需人工改写 -> {{@class.section-abstract@html||class.abstract-full@html||class.intro@html||id.article-static-content@html}}<br>{{@class.rally-waiting-tip@html}}
+豆瓣阅读（优+）.ruleBookInfo.intro: HTML 插值仅支持静态单值文本或属性，需人工改写 -> {{@class.section-abstract@html||class.abstract-full@html||class.intro@html||id.article-static-content@html}}<br>{{@class.rally-waiting-tip@html}}
 豆瓣阅读（优+）.ruleBookInfo.kind: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 is_bundle = /bundle/.test("{{//link[@rel="alternate"]/@href}}");
 is_bundle?java.put("is_bundle",is_bundle):java.put("is_bundle","false");""
@@ -17820,17 +17825,16 @@ lr=lr.replace(/<([a-z]+)[^>]*"-\d+"[^>]*>[^<]+<\/\1>|[^<>]*<a[^<]+<\/a>[^<]*|&lt
 if(java.get("原")!=1)lr=(!lr.indexOf("　　")?lr.replace(/>(?!　　|\s*(?:(?:(?:n?b)?s)?p)?;)\s*(?=[^\s<>])/g,">︴"):lr).replace(/((?:[〖【『「（《〈〔［\[(][^〖【『「（《〈〔［\[()］〕〉》）」』】〗\]]*[)］〕〉》）」』】〗\]]\s*)*(?:第?\s*[一二三四五六七八九十百千万〇零0-9]+\s*[章节回話话：:.．,，、]*\s*)?{{n=(t=title.match(/\S+$/)[0].replace(/[*$|?+\\\^\[\](){}/]/g,".?")).replace(/^(正文[^\u4e00-\u9fa5A-Za-z]*|第?[一二三四五六七八九十百千万〇零0-9]+[章节回話话\s：:.．,，、]*)+/,""),n!=t&&/\S/.test(n)?"(?:第?\\s*[一二三四五六七八九十百千万〇零0-9]+\\s*[章节回話话：:.．,，、]*\\s*"+n+"|"+t+")":t}}(?:\s*[〖【『「（《〈〔［\[(][^〖【『「（《〈〔［\[()］〕〉》）」』】〗\]]*[)］〕〉》）」』】〗\]])*)/g,"⚙️$1⚙️")+"📑"
 }catch(e){}}
 if(dt)book.putVariable(dt==1?"动":"静",',{"webView":true}');lr
-酷我小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> $.data
 酷我小说（优+）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> /novels/api/book/{{$.book_id}}/chapters?paging=0
 酷我小说（优+）.ruleSearch.kind: 规则内含 JS 表达式，需人工改写 -> {{$.category_name}},{{$.status}}
-酷我小说（优+）.ruleBookInfo.kind: 规则内含 JS 表达式，需人工改写 -> {{$.category_name}},{{$.status}},{{$.update_time}}
+酷我小说（优+）.ruleBookInfo.kind: JSON 根节点内仅支持静态相对字段，需人工改写 -> {{$.category_name}},{{$.status}},{{$.update_time}}@js:result.replace(/30/,"连载").replace(/50/,"完结").replace(/\s..:.*/,"")
 酷我小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> data
 酷我小说（优+）.ruleToc.chapterUrl: 不支持的 JSON 插值，需人工改写 -> {{baseUrl.replace('?paging=0','')}}/{{$.chapter_id}}
 酷我小说（优+）.ruleSearch.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> 连载中{$.status}已完结&&category_name&&sub_category_name
 ##连载中50|30已完结
 酷我小说（优+）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> 连载中{$.status}已完结&&category_name&&sub_category_name&&update_time
 ##连载中50|30已完结| \d.*
-酷我小说（优+）.ruleBookInfo.lastChapter: 动态模板与正则清洗组合，需人工改写 -> {{$.new_chapter_name}} • {{$.update_time## .*}}
+酷我小说（优+）.ruleBookInfo.lastChapter: 不支持带作用域或正则的动态模板，需人工改写 -> {{$.new_chapter_name}} • {{$.update_time## .*}}
 酷我小说（优+）: ruleBookInfo.init 不是可限定作用域的静态根节点 -> data
 酷我小说（优+）.ruleToc.chapterUrl: 不支持的 JSON 插值，需人工改写 -> {{baseUrl.replace('?paging=0','')}}/{{$.chapter_id}}
 酷我小说（优+）.ruleSearch.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> 连载中{$.status}已完结&&category_name&&sub_category_name
@@ -17851,9 +17855,9 @@ result="🔒"+result.match(/>([^<]+)<\/a>/)[1];
 若初文学（优+）.ruleSearch.lastChapter: 多分支仅支持静态 HTML 选择器，需人工改写 -> .chapter@text||$.lastchaptername
 若初文学（优+）.ruleBookInfo.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> [property="og:image"]@content||class.bd column-2 bd-p@a.0@img@src<js>'https://b.heiyanimg.com/book/'+String(result).match(/\d+/)[0]+'.jpg'</js>
 若初文学（优+）.ruleBookInfo.intro: 多分支仅支持静态 HTML 选择器，需人工改写 -> id.word-break@text||//pre[@class="note"]/text()||[property="og:description"]@content||class.summary min-summary-height@.note.0@text
-安之原创（优）.ruleToc.chapterName: 动态模板与正则清洗组合，需人工改写 -> {{@@span.icn@text####🖼️}}{{@@h3.catalog-title@text||@@a@ownText}}
+安之原创（优）.ruleToc.chapterName: 不支持插值内部的正则清洗，需人工改写 -> {{@@span.icn@text####🖼️}}{{@@h3.catalog-title@text||@@a@ownText}}
 安之原创（优）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> text.点击阅读@href
-安之原创（优）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> <br>{{@@a.highlight@span.text@text##(^|[\n])##🏷️}}
+安之原创（优）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> <br>{{@@a.highlight@span.text@text##(^|[\n])##🏷️}}
 {{'&lrm;'}}
 {{@@p.introduce@text##(^|[\s]+)##<br>}}
 安之原创（优）.ruleExplore.author: 无法识别的选择器片段 'a[id][target]'，需人工改写 -> a[id][target]@text
@@ -17986,9 +17990,9 @@ java.put('bid', bid);
 'https://wxmini.reader.qq.com/api/chapter/content?bid='+bid+'&cid={{$.seq}}'
 </js>
 看看阅读（优）: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://ubook.reader.qq.com/api/book/chapter-list?bid={{$.introinfo.book.id}}
-看看阅读（优）.ruleSearch.kind: 动态模板与正则清洗组合，需人工改写 -> {{java.getString('$.finished')=='true'?'完结':'连载'}}
+看看阅读（优）.ruleSearch.kind: 不支持带作用域或正则的动态模板，需人工改写 -> {{java.getString('$.finished')=='true'?'完结':'连载'}}
 {{$..shortName##小说}}
-看看阅读（优）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;
+看看阅读（优）.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;
 🕰  更新：{{$.chapinfo.lastChapterUpdateTime##\s.*}}
 🌟  书架：{{$.introinfo..number##\n.*}}
 🏷️  标签：{{$.bookTags..tagshortname##\n##·}}
@@ -18142,7 +18146,7 @@ result.split('\n').map(x=>`<img src="${x},${headers}">`).join('\n');
 </js>
 快看漫画.ruleSearch.coverUrl: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.vertical_image_url||$.image_url||$.cover_image_info.images[*].url
 快看漫画.ruleSearch.kind: 多分支仅支持静态 HTML 选择器，需人工改写 -> $.category||$.recommend_tag[1].title
-快看漫画.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> &nbsp;
+快看漫画.ruleBookInfo.intro: 不支持带作用域或正则的动态模板，需人工改写 -> &nbsp;
 📖 书名：{{book.name}}
 👤 作者：{{book.author}}
 🔖 标签：{{book.kind}}
@@ -18282,10 +18286,22 @@ result=url+JSON.stringify(post);
 漫漫漫画: ruleBookInfo.tocUrl 无法仅由详情 URL 推导，未自动转换 -> https://www.manmanapp.com/works/comic-list-ajax.html,{
 "method": "POST",
 "body": "id={{java.put('page',1);result=baseUrl.match(/(\d+)\.html/)[1];java.put('id',result)}}&sort=1&page=1"}
-漫漫漫画.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{book.kind}},{{@@class.type@text}}##类型：
+漫漫漫画.ruleBookInfo.kind: 不支持的 HTML 插值，需人工改写 -> {{book.kind}},{{@@class.type@text}}##类型：
 漫漫漫画.ruleBookInfo.lastChapter: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> class.comic_list@tag.li.0@h4@img@src&&class.comic_list@tag.li.0@h3@text##.*book_ic.*?\n##🔒
-舍弃非必需元数据: 无错小说（优+++）.ruleSearch.author: 无法识别的选择器片段 'dd:last-of-type'，需人工改写 -> dd:last-of-type a@text
-舍弃非必需元数据: 无错小说（优+++）.ruleSearch.intro: 无法识别的选择器片段 'dd:first-of-type'，需人工改写 -> dd:first-of-type@text
+舍弃非必需元数据: 白羽轻说（优+++）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
+var url = "{{@@.hot_sale a@href}}"
+var id = url.match(/\d+/g)
+var a=id[1]
+var b = "https://www.xiaoxiaoshuo8.com/files/article/image/"
+var coverUrl = b + "0" + "/" + a + "/" + a + "s.jpg"
+java.log(coverUrl)
+舍弃非必需元数据: 白羽轻说（优+++）.ruleBookInfo.wordCount: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>
+let id = book.bookUrl.match(/_(\d+)\/?$/)[1];
+result = java.ajax(
+	 `https://www.xiaoxiaoshuo8.com/modules/article/52mb_uptime.php?id=${id}&type=lastupdate`
+).match(/\d{4}-\d{2}-\d{2}/)[0]+'更新';
+</js>
+舍弃非必需元数据: 白羽轻说（优+++）.ruleExplore.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> <js>var href = java.getString('a@href'); var p = href.lastIndexOf('/'); var id = href.substring(0,p); var q = id.lastIndexOf('_'); var a = id.substring(id.lastIndexOf('/')+1,q); var b = id.substring(q+1); result = 'https://www.xiaoxiaoshuo8.com/files/article/image/' + a + '/' + b + '/' + b + 's.jpg';</js>
 舍弃非必需元数据: 八零小说（优++）.ruleBookInfo.wordCount: 无法识别的选择器片段 'p[-2:-3]'，需人工改写 -> p[-2:-3]@text
 舍弃非必需元数据: 茶马小说（优++）.ruleBookInfo.kind: JS 含未适配的表达式或外部依赖，需人工改写 -> @js:
 const get = (sel) => String(java.getString(sel))
@@ -18296,15 +18312,15 @@ cat.concat(count)
 舍弃非必需元数据: 全本同人（优+）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> .menNav a.1@text&&.date@textNodes##.*：|小说
 舍弃非必需元数据: 新电子书（优+）.ruleExplore.author: 缺少静态选择器，需人工改写 -> ##作者：([^<]+)<##$1###
 舍弃非必需元数据: 海湾小说（优+）.ruleBookInfo.kind: 无法识别的选择器片段 'content,meta[property="og:novel:status"]'，需人工改写 -> meta[property="og:novel:category"]@content,meta[property="og:novel:status"]@content
-舍弃非必需元数据: 悠久小说（优+）.ruleSearch.lastChapter: 动态模板与正则清洗组合，需人工改写 -> {{@@.intro_line a@text}}🔸{{@@.cat@text##时间：}}
-舍弃非必需元数据: 悠久小说（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> ☁️ 更新时间：
+舍弃非必需元数据: 悠久小说（优+）.ruleSearch.lastChapter: 不支持的 HTML 插值，需人工改写 -> {{@@.intro_line a@text}}🔸{{@@.cat@text##时间：}}
+舍弃非必需元数据: 悠久小说（优+）.ruleBookInfo.intro: 不支持插值内部的正则清洗，需人工改写 -> ☁️ 更新时间：
 
 {{@@.block_txt2@tag.p.6@text##更新时间：}}
 
 👻  简介：
 
 {{@@.bk-intro-bd@textNodes##.*网址.*}}
-舍弃非必需元数据: 悠久小说（优+）.ruleBookInfo.wordCount: 动态模板与正则清洗组合，需人工改写 -> {{@@.block_txt2@tag.p.5@text##热度：}}{{@@.block_txt2@tag.p.4@text##状态：}}
+舍弃非必需元数据: 悠久小说（优+）.ruleBookInfo.wordCount: 不支持插值内部的正则清洗，需人工改写 -> {{@@.block_txt2@tag.p.5@text##热度：}}{{@@.block_txt2@tag.p.4@text##状态：}}
 舍弃非必需元数据: 思路客子（优+）.ruleSearch.coverUrl: JS 含未适配的表达式或外部依赖，需人工改写 -> class.s2@tag.a@href<js>
 var id = result.match(/(\d+)\/?$/)[1];
 var iid = parseInt(id/1000);
@@ -18326,23 +18342,29 @@ source.bookSourceUrl + 'files/article/image/'+iid+'/'+id+'/'+id+'s.jpg';
 舍弃非必需元数据: 霹雳书坊（优）.ruleSearch.kind: 无法识别的选择器片段 '0'，需人工改写 -> 0
 舍弃非必需元数据: 秋风书屋（导）.ruleSearch.kind: 无法识别的选择器片段 '0'，需人工改写 -> 0
 舍弃非必需元数据: 爱写小说（日）.ruleSearch.lastChapter: 无法识别的标签选择器 'tag.td:contains(最終更新日:)'，需人工改写 -> tag.td:contains(最終更新日:)
-舍弃非必需元数据: 滴答漫画（优++）.ruleBookInfo.kind: 动态模板与正则清洗组合，需人工改写 -> {{@@.product-excerpt.1@span@text}},{{@@.product-excerpt.2@span@text}},{{@@h1@span.1@text}}分,{{@@.product-excerpt.3@span@text##\s.*}}
+舍弃非必需元数据: 滴答漫画（优++）.ruleBookInfo.kind: 不支持的 HTML 插值，需人工改写 -> {{@@.product-excerpt.1@span@text}},{{@@.product-excerpt.2@span@text}},{{@@h1@span.1@text}}分,{{@@.product-excerpt.3@span@text##\s.*}}
 舍弃非必需元数据: 疯读小说（优++）.ruleSearch.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> $.chapters_update_time&&$.c_class_name&&{$.crazy_rating}分
 舍弃非必需元数据: 疯读小说（优++）.ruleSearch.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> $.chapters_update_time&&$.c_class_name&&{$.crazy_rating}分
-舍弃非必需元数据: 次元姬子（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏷️   {{@@.book_detail_tags__pkrm2@text}}{{'\n'+'​'}}
+舍弃非必需元数据: 次元姬子（优++）.ruleBookInfo.intro: 不支持的 HTML 插值，需人工改写 -> 🏷️   {{@@.book_detail_tags__pkrm2@text}}{{'\n'+'​'}}
 {{@@article@text}}##(^|[。！？]+[”」）】]?)##$1<br>
-舍弃非必需元数据: 次元姬子（优++）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏷️   {{@@.book_detail_tags__pkrm2@text}}{{'\n'+'​'}}
+舍弃非必需元数据: 次元姬子（优++）.ruleBookInfo.intro: 不支持的 HTML 插值，需人工改写 -> 🏷️   {{@@.book_detail_tags__pkrm2@text}}{{'\n'+'​'}}
 {{@@article@text}}##(^|[。！？]+[”」）】]?)##$1<br>
 舍弃非必需元数据: 刺猬猫猫（优++）.ruleSearch.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> @css:p:matches(最近更新)@text||.chapter@text
 @js:result.includes('最近更新') ? result.replace(/最近更新：(\d+-\d+-\d+).*\/(.*)/,'$2（$1）') : result
 舍弃非必需元数据: 刺猬猫猫（优++）.ruleSearch.lastChapter: JS 含未适配的表达式或外部依赖，需人工改写 -> @css:p:matches(最近更新)@text||.chapter@text
 @js:result.includes('最近更新') ? result.replace(/最近更新：(\d+-\d+-\d+).*\/(.*)/,'$2（$1）') : result
 舍弃非必需元数据: 飞卢小说（优+）.ruleBookInfo.intro: 仅支持分类和最新章节的静态 && 组合，需人工改写 -> .fs14.1@text&&class.T-L-T-C-Box1@text##^(?=【)|\s+##<br/>
+舍弃非必需元数据: 纵横中文（优+）.ruleSearch.lastChapter: 不支持的混合 JS 规则，需人工改写 -> class.book-li@a@href<js>java.ajax(result)</js>class.de-update-chapter flex@class.flex--fluid@text
+舍弃非必需元数据: 纵横中文（优+）.ruleBookInfo.intro: 仅支持分类和最新章节的静态 && 组合，需人工改写 -> class.de-header-title@text&&
+class.de-header-author@text&&
+class.tags de-tags@text&&
+class.de-update-chapter flex@class.time JissueTime@text&&
+class.de-summary@span@text
 舍弃非必需元数据: 若初文学（优+）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> span.cate@text&&[property="og:novel:status"]@content&&h4@span.time@textNodes
-舍弃非必需元数据: 梧桐中文（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🔖  {{@.w_txt li.4@textNodes}}{{'\n'+'​'}}
+舍弃非必需元数据: 梧桐中文（优+）.ruleBookInfo.intro: HTML 插值仅支持静态单值文本或属性，需人工改写 -> 🔖  {{@.w_txt li.4@textNodes}}{{'\n'+'​'}}
 {{@.pWorkInformation@html}}##(^|[。！？]+[”」）】]?)##$1<br>
 舍弃非必需元数据: 梧桐中文（优+）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> .w_txt li.1@textNodes&&.li_tit i@text&&.li_upDate@textNodes##\s..:.*
-舍弃非必需元数据: 梧桐中文（优+）.ruleBookInfo.intro: 动态模板与正则清洗组合，需人工改写 -> 🏷️   {{@.w_txt li.4@textNodes}}{{'\n'+'​'}}
+舍弃非必需元数据: 梧桐中文（优+）.ruleBookInfo.intro: HTML 插值仅支持静态单值文本或属性，需人工改写 -> 🏷️   {{@.w_txt li.4@textNodes}}{{'\n'+'​'}}
 {{@.pWorkInformation@html}}##(^|[。！？]+[”」）】]?)##$1<br>
 舍弃非必需元数据: 梧桐中文（优+）.ruleBookInfo.kind: 仅支持单值文本或属性的静态 && 组合，需人工改写 -> .w_txt li.1@textNodes&&.li_tit i@text&&.li_upDate@textNodes##\s..:.*
 待验证：神凑轻说（优+++）.ruleSearch.kind 使用字符串 XPath，请在香色确认拼接结果
@@ -18353,7 +18375,7 @@ source.bookSourceUrl + 'files/article/image/'+iid+'/'+id+'/'+id+'s.jpg';
 同名书源：篱笆文学（优+++） 已重命名为 篱笆文学（优+++） (2)
 待验证：越网小说（优+++）.ruleBookInfo.intro 使用字符串 XPath，请在香色确认拼接结果
 待验证：越网小说（优+++） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
-待验证：无错小说（优+++） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
+降级转换：无错小说（优+++） 仅含详情页的开始阅读及最新章节（新到旧），非完整目录
 待验证：八零小说（优++） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
 待验证：久久小说（优++） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
 同名书源：中华诗词（优+） 已重命名为 中华诗词（优+） (2)
@@ -18419,6 +18441,9 @@ source.bookSourceUrl + 'files/article/image/'+iid+'/'+id+'/'+id+'s.jpg';
 待验证：企鹅阅读（优+）.ruleSearch.kind 使用字符串 XPath，请在香色确认拼接结果
 待验证：企鹅阅读（优+）.ruleBookInfo.kind 使用字符串 XPath，请在香色确认拼接结果
 待验证：企鹅阅读（优+） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
+待验证：纵横中文（优+）.ruleSearch.kind 使用字符串 XPath，请在香色确认拼接结果
+待验证：纵横中文（优+）.ruleBookInfo.kind 使用字符串 XPath，请在香色确认拼接结果
+待验证：纵横中文（优+） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
 待验证：天地中文（优+） 使用详情页中转目录，需客户端支持空列表继续分页及 JSParser
 待验证：栀子欢文（优+）.ruleSearch.kind 使用字符串 XPath，请在香色确认拼接结果
 待验证：栀子欢文（优+）.ruleBookInfo.kind 使用字符串 XPath，请在香色确认拼接结果

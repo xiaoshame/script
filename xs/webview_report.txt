@@ -3,11 +3,10 @@
 [跳过] 蓝批小说（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
 [跳过] 哔哩轻说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
 [跳过] 轻之文库（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
-[导出] 白羽轻说（优+++）.searchBook: WebView (原生，延迟 0s)
+[导出] 白羽轻说（优+++）.searchBook: 站点规则指定普通 HTTP 请求
 [跳过] 可乐小说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
 [跳过] 可乐小说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
 [跳过] 可乐小说（优+++）.searchUrl: 含浏览器依赖，需核验；未移植原脚本
-[导出] 无错小说（优+++）.chapterContent: 节点/字符 0/0 → 70/2281，建议 WebView
 [导出] 无错小说（优+++）.chapterContent: WebView (站点，延迟 0s)
 [跳过] 安分短文（优+++）.searchBook: WebView (原生，延迟 0s)
 [跳过] 安分短文（优+++）.bookDetail: WebView (原生，延迟 0s)
@@ -15,7 +14,7 @@
 [跳过] 安分短文（优+++）.ruleContent: 含浏览器依赖，需核验；未移植原脚本
 [跳过] 二八看书（优++）.ruleSearch: 含浏览器依赖，需核验；未移植原脚本
 [跳过] 沱书文存（优++）.searchBook: WebView (原生，延迟 0s)
-[导出] 顶点小说（优++）.bookDetail: WebView (原生，延迟 0s)
+[导出] 顶点小说（优++）.bookDetail: 站点规则指定普通 HTTP 请求
 [跳过] 小说网吧（优+）.searchBook: WebView (原生，延迟 0s)
 [跳过] 黄易天地（优+）.searchBook: WebView (原生，延迟 0s)
 [跳过] 黄易天地（优+）.bookDetail: WebView (原生，延迟 0s)

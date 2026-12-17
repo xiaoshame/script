@@ -6,9 +6,9 @@ r"""阅读(legado) 书源 -> 香色(xiangse) 书源 转换器。
 错层小说网和 PO文屋仅在域名、目录入口和章节列表规则均匹配时改写目录地址。
 无错书吧旧版目录降级为详情页的开始阅读及最新章节，不含完整目录；--report 记录该限制。
 无错书吧正文需客户端支持 WebView，渲染后只读取 #booktxt 的直接子段落。
---webview auto（默认）按本地 webView 阶段布尔值、原生搜索开关、样本检测依次优先；
+--webview auto（默认）按本地 webView 阶段布尔值、有效动静态样本、原生开关依次优先；
 off 禁用，content 仅正文，all 强制四阶段。原生要求渲染时禁用会跳过，除非本地站点明确指定 false。
-白羽搜索和顶点详情默认使用普通请求；白羽表单无匹配时会返回“无搜索结果”。
+白羽搜索将已知表单改为带关键词的 GET；顶点详情优先读取正文区域，缺失时回退到页面元数据。
 支持 bookUrl、tocUrl、chapterUrl 末尾的静态 webView 选项转移到下阶段，不执行自定义 webJs。
 详情 init 支持静态 JSONPath 根、带引号和嵌套引用的 @put；HTML 模板可叠加作用域与末尾正则。
 --webview-delay 0–30 秒（0 使用客户端默认值），--webview-report <文件> 记录开启阶段及潜在依赖。
@@ -16,6 +16,13 @@ off 禁用，content 仅正文，all 强制四阶段。原生要求渲染时禁�
 例如 {"https://example.org":{"chapterContent":"https://example.org/read/1"}}，也支持 searchBook、
 bookDetail、chapterList。比较静态 XPath（不执行书源 JS），仅原文为空而渲染有效时建议开启。
 浏览器执行站点脚本，不继承登录态；不提供样本时不启动浏览器。检测结果不代表客户端实测。
+--html-samples 本地 UTF-8 JSON，按来源地址指定可信样本文件（相对清单目录），不联网、不执行脚本：
+{"https://example.org":{"searchBook":"search.html","bookDetail":"detail.html","detailUrl":"https://example.org/book/1/",
+"chapterList":"toc.html","searchPost":"post.html","searchGet":"get.html",
+"searchRequest":{"url":"https://example.org/search","params":{"keyword":"{{key}}"}}}}
+各项可选。GET/POST 样本须来自同一关键词，表单模板须完全一致且非空结果的书名和链接逐项相同才改 GET。
+目录推导仅接受同源、入口和列表均验证的模板；--toc-overrides 也可指定 path:book-chapter、path:all-html、path:chapterlist。
+模板见 template_rules.json，站点例外优先；无 init 的静态 HTML 详情按原规则优先补充 Open Graph 回退。
 
 直接运行时使用默认远端书源，在脚本目录生成 xs_webview_auto.xbs、convert_report.txt 和 webview_report.txt。
 默认开启 --allow-missing-metadata、--require-complete、--toc-bridge，可用对应的 --no- 选项关闭。
@@ -50,7 +57,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from urllib.parse import urljoin
+from urllib.parse import parse_qsl, quote, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 try:
@@ -228,7 +235,14 @@ def attr_selector(token):
     if op == "=":
         return f'{node}[@{attr}="{val}"]'
     if op == "~=":
-        conds = " or ".join(f'contains(@{attr}, "{v}")' for v in val.split("|"))
+        variants = []
+        for part in val.split('|'):
+            optional = re.fullmatch(r'([\w:.-]*)([\w:-])\?([\w:.-]*)', part)
+            if optional:
+                variants.extend([optional[1] + optional[3], part.replace('?', '')])
+            else:
+                variants.append(part)
+        conds = " or ".join(f'contains(@{attr}, "{v}")' for v in variants if v) or 'false()'
         return f"{node}[{conds}]"
     if op == "$=":
         return f'{node}[substring(@{attr}, string-length(@{attr}) - {len(val) - 1}) = "{val}"]'
@@ -386,10 +400,23 @@ def rule_to_xpath(rule, item_tag="*", root=""):
             except etree.XPathSyntaxError as e:
                 raise Unsupported(f"原书源 XPath 语法错误({e})")
         return xp
-    if base.lower().startswith("@css:"):
+    explicit_css = base.lower().startswith('@css:')
+    if explicit_css:
         base = base[5:]
 
-    tokens = [t for t in split_top(base, "@") if t.strip()]
+    tokens = []
+    for part in split_top(base, '@'):
+        part = part.strip()
+        if not part:
+            continue
+        if not explicit_css:
+            if re.fullmatch(r'(?:class|id|tag)\.[\w-]+(?:\.\d+)?(?:\.tag\.[\w-]+(?:\.-?\d+)?)+', part):
+                tokens.extend(re.split(r'\.(?=tag\.)', part))
+                continue
+            attr = re.fullmatch(r'(name|property)\.([\w:.-]+)', part)
+            if attr and base.endswith('@content'):
+                part = f'[{attr[1]}="{attr[2]}"]'
+        tokens.append(part)
     xpath, suffix = root, ""
     for i, token in enumerate(tokens):
         low = token.strip().lower()
@@ -428,6 +455,10 @@ def fallback_xpath(branches, item_tag, root, is_list):
             else:
                 raise Unsupported("无法判断多分支字段的取值方式")
         paths.append(path)
+    return first_nonempty(paths)
+
+
+def first_nonempty(paths):
     return " | ".join(
         [paths[0]] + [f"({path})[not({' | '.join(paths[:index])})]"
                       for index, path in enumerate(paths[1:], 1)]
@@ -843,9 +874,48 @@ TOC_URL_CAPTURE = re.compile(
 )
 
 
+CATALOG_PATHS = {
+    'book-chapter': (r'/book/([\w-]+\.html)', '/book/chapter/$1'),
+    'all-html': (r'/(\d+_\d+)/?', '/$1/all.html'),
+    'chapterlist': (r'/book/([\w-]+)/?', '/chapterlist/$1/'),
+}
+
+
+def sample_catalog_rule(host, samples, toc_rule, toc_list):
+    detail = urlsplit(samples['detailUrl'])
+    origin = urlsplit(host)
+    if (detail.scheme, detail.netloc) != (origin.scheme, origin.netloc) or not toc_list.startswith(('/', '(')):
+        return None
+    doc = samples['bookDetail']
+    try:
+        links = doc.xpath(rule_to_xpath(toc_rule))
+        if not isinstance(links, list) or len(links) != 1 or not isinstance(links[0], str) or not links[0].strip():
+            return None
+        target = urlsplit(urljoin(detail.geturl(), links[0].strip()))
+        if (target.scheme, target.netloc) != (detail.scheme, detail.netloc):
+            return None
+        if target.path == detail.path and target.query == detail.query and doc.xpath(toc_list):
+            return 'baseUrl'
+        if target.query or 'chapterList' not in samples or not samples['chapterList'].xpath(toc_list):
+            return None
+        for key, (pattern, replacement) in CATALOG_PATHS.items():
+            match = re.fullmatch(pattern, detail.path)
+            if match and target.path == replacement.replace('$1', match[1]):
+                return 'path:' + key
+    except (Unsupported, etree.XPathError):
+        return None
+    return None
+
+
 def build_toc_request_info(rule):
     """仅转换以详情地址为输入的字符串表达式，不把 HTML result 当作网址。"""
     rule = rule.strip()
+    if rule.startswith('path:') and rule[5:] in CATALOG_PATHS:
+        pattern, replacement = CATALOG_PATHS[rule[5:]]
+        return ('@js:\nconst m = String(result).match(/^(https?:\\/\\/[^/?#]+)?'
+                + pattern.replace('/', r'\/') + r'(?:[?#].*)?$/);' + '\n'
+                + "if (!m) throw new Error('Unexpected detail path');\n"
+                + "return (m[1] || '') + " + json.dumps(replacement).replace('$1', '" + m[2] + "') + ';')
     match = re.fullmatch(r"(?:@js:(.*)|<js>(.*?)</js>)", rule, re.S)
     if match:
         body = (match[1] or match[2] or "").strip().removesuffix(";").strip()
@@ -1011,11 +1081,22 @@ def parse_search_url(search_url, *, options=None):
     method = str(cfg.get("method", "GET")).upper()
     if method not in {"GET", "POST"}:
         raise Unsupported(f"searchUrl 请求方法未适配: {method}")
-    params = {}
-    for pair in str(cfg.get("body") or "").split("&"):
-        if "=" in pair:
-            k, v = pair.split("=", 1)
-            params[k] = v
+    body = cfg.get('body') or ''
+    charset = str(cfg.get('charset') or 'utf-8').lower()
+    try:
+        if isinstance(body, dict) and all(isinstance(v, (str, int, float)) for v in body.values()):
+            pairs = [(k, str(v)) for k, v in body.items()]
+        elif isinstance(body, str) and not body.lstrip().startswith(('{', '[')):
+            pairs = parse_qsl(body, keep_blank_values=True, encoding=charset, errors='strict')
+        else:
+            raise Unsupported('仅支持表单请求参数')
+    except (UnicodeError, LookupError) as exc:
+        raise Unsupported('表单参数编码无效') from exc
+    params = dict(pairs)
+    if len(params) != len(pairs):
+        raise Unsupported('httpParams 无法保留重复表单键')
+    if options is not None and charset not in ('utf8', 'utf-8'):
+        options['searchCharset'] = charset
     flag = cfg.get('webView', False)
     if not isinstance(flag, (bool, str)) or str(flag).lower() not in ('true', 'false'):
         raise Unsupported('searchUrl webView 必须是布尔值')
@@ -1027,6 +1108,65 @@ def parse_search_url(search_url, *, options=None):
             raise Unsupported('searchUrl 需要 WebView，未提供请求配置')
         options['searchBook'] = True
     return url, method, params
+
+
+def load_html_samples(filename):
+    manifest = Path(filename)
+    data = json.loads(manifest.read_text(encoding='utf-8-sig'))
+    if not isinstance(data, dict) or etree is None:
+        raise ValueError('需要按书源地址分组的 JSON 对象和 lxml')
+    for group in data.values():
+        if not isinstance(group, dict):
+            raise ValueError('样本组必须为对象')
+        for key, value in group.items():
+            if key in ('searchRequest', 'detailUrl'):
+                if not isinstance(value, dict if key == 'searchRequest' else str):
+                    raise ValueError(f'无效样本配置：{key}')
+                continue
+            if key not in ('searchBook', 'bookDetail', 'chapterList', 'searchPost', 'searchGet') or not isinstance(value, str):
+                raise ValueError(f'无效样本字段：{key}')
+            doc = etree.HTML((manifest.parent / value).read_text(encoding='utf-8-sig'))
+            if doc is None:
+                raise ValueError(f'空样本：{value}')
+            group[key] = doc
+    return data
+
+
+def matching_search_samples(samples, rules, url, params):
+    if (not any('{{key}}' in value for value in params.values())
+            or samples.get('searchRequest') != {'url': url, 'params': params}):
+        return False
+    if not all(rules.get(k) and not any(mark in rules[k] for mark in ('##', '||', '@js:', '<js>', '{{'))
+               for k in ('bookList', 'name', 'bookUrl')):
+        return False
+    try:
+        rows = rule_to_xpath(rules['bookList'])
+        fields = [rule_to_xpath(rules[k]) for k in ('name', 'bookUrl')]
+        results = []
+        for key in ('searchPost', 'searchGet'):
+            records = []
+            for row in samples[key].xpath(rows):
+                if not isinstance(row, etree._Element):
+                    return False
+                tree = etree.ElementTree(row)
+                record = tuple(tree.xpath(f'normalize-space({p})') for p in fields)
+                if not all(record):
+                    return False
+                records.append(record)
+            results.append(records)
+        return bool(results[0]) and results[0] == results[1]
+    except (Unsupported, etree.XPathError, TypeError):
+        return False
+
+
+def query_url(url, params):
+    def encode(value):
+        return ''.join(part if part in ('{{key}}', '{{page}}') else quote(part, safe='')
+                       for part in re.split(r'(\{\{(?:key|page)\}\})', value))
+
+    base, sep, fragment = url.partition('#')
+    query = '&'.join(f'{quote(k, safe="")}={encode(v)}' for k, v in params.items())
+    return base + ('&' if '?' in base else '?') + query + sep + fragment
 
 
 def js_value(template, encode=False):
@@ -1172,7 +1312,10 @@ OPTIONAL_METADATA = {"author", "coverUrl", "intro", "kind", "wordCount", "lastCh
 SITE_RULES = json.loads(Path(__file__).with_name('site_rules.json').read_text(encoding='utf-8-sig'))
 
 
-def apply_site_rules(src, host, notes=None):
+TEMPLATE_RULES = json.loads(Path(__file__).with_name('template_rules.json').read_text(encoding='utf-8-sig'))
+
+
+def apply_site_rules(src, host, notes=None, samples=None):
     def matches(patch):
         return all((src.get(group) or {}).get(key) == value
                    for group, fields in patch['match'].items() for key, value in fields.items())
@@ -1180,6 +1323,42 @@ def apply_site_rules(src, host, notes=None):
     result = src.copy()
     # 只有本地站点配置可启用 WebView，不信任远端同名字段。
     result['_webview'] = {}
+    result['_searchQuery'] = None
+    for template in TEMPLATE_RULES:
+        stage, signature = next(iter(template['sample'].items()))
+        doc = (samples or {}).get(stage)
+        exact = 'match' in template and matches(template)
+        if not exact and (doc is None or not doc.xpath(signature)):
+            continue
+        for group, fields in template['replace'].items():
+            original = src.get(group) or {}
+            if original.get('init') or any(str(original.get(k, '')).startswith(('$', '@js:', '<js>')) for k in fields):
+                continue
+            merged = original.copy()
+            if exact:
+                merged.update(fields)
+            else:
+                scope = etree.ElementTree(doc)
+                if stage == 'searchBook':
+                    rows = doc.xpath(rule_to_xpath(fields['bookList']))
+                    if not rows:
+                        continue
+                    scope = etree.ElementTree(rows[0])
+                for key, value in fields.items():
+                    old = original.get(key)
+                    context = doc if key == 'bookList' else scope
+                    if not value or (old and any(mark in old for mark in ('@js:', '<js>', '||', '&&', '{{'))):
+                        continue
+                    try:
+                        if old and context.xpath(rule_to_xpath(old)):
+                            continue
+                    except (Unsupported, etree.XPathError):
+                        continue
+                    if context.xpath(rule_to_xpath(value)):
+                        merged[key] = value
+            result[group] = merged
+            if notes is not None and merged != original:
+                notes.append(f"模板匹配：{host} {template['template']}")
     for site in SITE_RULES:
         if host not in site['hosts'] or not matches(site):
             continue
@@ -1188,6 +1367,8 @@ def apply_site_rules(src, host, notes=None):
                 if patch.get('contentWebView') is True:
                     result['_webview']['chapterContent'] = True
                 result['_webview'].update(patch.get('webView', {}))
+                if 'searchQuery' in patch:
+                    result['_searchQuery'] = patch['searchQuery']
                 if notes is not None and patch.get('note'):
                     notes.append(f"降级转换：{src.get('bookSourceName') or host} {patch['note']}")
                 for group, fields in patch['replace'].items():
@@ -1254,7 +1435,7 @@ def configure_webviews(actions, src, native, mode, delay, probes, issues, log):
         raise ValueError('WebView 延迟必须是 0–30 秒')
     for stage, action in actions.items():
         label = f'{name}.{stage}'
-        detected = False
+        detected = None
         if stage in samples:
             if __package__:
                 from . import webview_probe as probe
@@ -1267,17 +1448,19 @@ def configure_webviews(actions, src, native, mode, delay, probes, issues, log):
                 probe.check_url(host, url)
                 detected, summary = probe.compare(stage, action, probe.load_pages(url, delay))
                 if log is not None:
-                    log.append(f'{label}: {summary}，' + ('建议 WebView' if detected else '未检测到渲染增益'))
+                    decision = {True: '建议 WebView', False: '静态有效', None: '保留原配置'}[detected]
+                    log.append(f'{label}: {summary}，{decision}')
             except (OSError, ValueError, subprocess.SubprocessError, etree.XPathError) as e:
                 if log is not None:
                     log.append(f'{label}: 样本对比失败 ({type(e).__name__})')
-        enabled = local.get(stage, native.get(stage, detected)) if mode == 'auto' else (
+        automatic = detected if detected is not None else native.get(stage, False)
+        enabled = local.get(stage, automatic) if mode == 'auto' else (
             mode == 'all' or (mode == 'content' and stage == 'chapterContent'))
         if not enabled:
             if local.get(stage) is False:
                 if log is not None:
                     log.append(f'{label}: 站点规则指定普通 HTTP 请求')
-            elif native.get(stage):
+            elif native.get(stage) and not (mode == 'auto' and detected is False):
                 issues.append(f'{label}: 原请求要求 WebView，当前设置已禁用')
             elif local.get(stage) and log is not None:
                 log.append(f'{label}: 已禁用站点建议的 WebView')
@@ -1286,7 +1469,7 @@ def configure_webviews(actions, src, native, mode, delay, probes, issues, log):
             continue
         action['requestInfo'] = webview_request(action.get('requestInfo'), delay)
         if log is not None:
-            reason = mode if mode != 'auto' else ('站点' if stage in local else '原生' if stage in native else '样本')
+            reason = mode if mode != 'auto' else ('站点' if stage in local else '样本' if detected is not None else '原生')
             log.append(f'{label}: WebView ({reason}，延迟 {delay}s)')
     if log is not None:
         for key in ('searchUrl', 'ruleSearch', 'ruleBookInfo', 'ruleToc', 'ruleContent'):
@@ -1294,6 +1477,35 @@ def configure_webviews(actions, src, native, mode, delay, probes, issues, log):
                 continue
             if re.search(r'webview|webjs|document\.(?:querySelector|getElementById)', str(src.get(key)), re.I):
                 log.append(f'{name}.{key}: 含浏览器依赖，需核验；未移植原脚本')
+
+
+DETAIL_META = {
+    'bookName': ('name', 'og:novel:book_name', 'og:title'),
+    'author': ('author', 'og:novel:author', 'author'),
+    'cover': ('coverUrl', 'og:image'),
+    'desc': ('intro', 'og:description', 'description'),
+    'cat': ('kind', 'og:novel:category'),
+    'lastChapterTitle': ('lastChapter', 'og:novel:latest_chapter_name', 'og:novel:lastest_chapter_name'),
+}
+
+
+def add_detail_fallbacks(action, rules):
+    if action['responseFormatType'] != 'html' or rules.get('init'):
+        return
+    for field, (source, *names) in DETAIL_META.items():
+        original = action.get(field, '')
+        path, sep, script = original.partition('||@js:')
+        rule = rules.get(source) or ''
+        if (not path and rule) or any(mark in rule for mark in ('@js:', '<js>', '{{', '&&')):
+            continue
+        if path and (not path.startswith(('/', '(/')) or ' | ' in path):
+            continue
+        selectors = [f'//meta[@{"property" if name.startswith("og:") else "name"}="{name}"]/@content'
+                     for name in names]
+        paths = list(dict.fromkeys(([path] if path else []) + selectors))
+        if len(paths) == 1 and path:
+            continue
+        action[field] = first_nonempty([f'({p})[normalize-space(.)]' for p in paths]) + sep + script
 
 
 def search_rules(rules):
@@ -1307,7 +1519,7 @@ def search_rules(rules):
 
 def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, notes=None,
                    keep_desc_quotes=False, toc_bridge=False, webview='auto', webview_delay=0,
-                   probes=None, webview_log=None):
+                   probes=None, webview_log=None, samples=None):
     name = (src.get("bookSourceName") or "").strip()
     # 阅读用 #🎃 等片段区分同站书源，香色会直接把相对路径拼接到 host 后。
     host = (src.get("bookSourceUrl") or "").strip().partition("#")[0].rstrip("/")
@@ -1322,7 +1534,8 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
             issues.append(f"{where}: {e}")
 
     native = {}
-    src = native_webviews(apply_site_rules(src, host, notes), native)
+    samples = (samples or {}).get(host, {})
+    src = native_webviews(apply_site_rules(src, host, notes, samples), native)
     rs = search_rules(src.get("ruleSearch") or {})
     rb = src.get("ruleBookInfo") or {}
     rt = src.get("ruleToc") or {}
@@ -1370,6 +1583,18 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
         issues.append(f"{search_where}: {e}")
         search_request = ""
     else:
+        query = src['_searchQuery']
+        if native.get('searchCharset') and notes is not None:
+            notes.append(f"待验证：{where} 搜索声明 {native['searchCharset']}，客户端动态参数编码需核验")
+        if method == 'POST' and not native.get('searchCharset'):
+            verified = query and url == query['url'] and params == query['params']
+            if not verified and 'searchPost' in samples and 'searchGet' in samples:
+                verified = matching_search_samples(samples, rs, urljoin(host + '/', url), params)
+                if notes is not None:
+                    notes.append(f"{where} 搜索样本：" + ('结果一致，改用 GET' if verified else '无法确认一致，保留 POST'))
+            if verified:
+                url = query_url(url, params)
+                method, params = 'GET', {}
         search_request = build_request_info(host, url, method, params, issues, search_where)
     search_list = cv(rs.get("bookList"), "ruleSearch.bookList")
     # 整页单条结果未指定链接时，阅读沿用当前响应地址。
@@ -1410,6 +1635,8 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
         },
     )
 
+    if rb or samples.get('bookDetail') is not None:
+        add_detail_fallbacks(book_detail, rb)
     if not keep_desc_quotes:
         for action in (search_book, book_detail):
             if action.get("desc"):
@@ -1442,6 +1669,12 @@ def convert_source(src, issues, *, metadata_warnings=None, toc_overrides=None, n
         except Unsupported as e:
             issues.append(f'{where}.ruleBookInfo.tocUrl: {e}')
             toc_rule = ''
+    if toc_rule and 'bookDetail' in samples and samples.get('detailUrl') and host not in (toc_overrides or {}):
+        inferred = sample_catalog_rule(host, samples, toc_rule, toc_list)
+        if inferred:
+            toc_rule = inferred
+            if notes is not None:
+                notes.append(f'{where} 样本确认目录：{inferred}')
     if host in (toc_overrides or {}) and (src.get("ruleBookInfo") or {}).get("tocUrl"):
         toc_rule = toc_overrides[host]
         if notes is not None:
@@ -1663,7 +1896,12 @@ def main():
     parser.add_argument('--webview-report', metavar='FILE', default=str(Path(__file__).resolve().with_name('webview_report.txt')),
                         help='WebView 决策和样本统计（默认：脚本目录下的 webview_report.txt）')
     parser.add_argument('--webview-probes', metavar='JSON', help='仅对本地指定的可信同源 GET 样本执行浏览器对比')
+    parser.add_argument('--html-samples', metavar='JSON', help='可信本地 HTML 样本清单，用于模板、目录及 GET/POST 对比')
     args = parser.parse_args()
+    try:
+        samples = load_html_samples(args.html_samples) if args.html_samples else {}
+    except (OSError, ValueError) as exc:
+        parser.error(f'读取 HTML 样本失败: {exc}')
     if args.webview_report and any(Path(args.webview_report).resolve() == Path(p).resolve()
                                    for p in (args.output, args.report, args.webview_probes, args.input)
                                    if p and not p.startswith(('http:', 'https:'))):
@@ -1723,7 +1961,7 @@ def main():
                                          toc_overrides=toc_overrides, notes=source_notes,
                                          keep_desc_quotes=args.keep_desc_quotes, toc_bridge=args.toc_bridge,
                                          webview=args.webview, webview_delay=args.webview_delay,
-                                         probes=probes, webview_log=source_webview)
+                                         probes=probes, webview_log=source_webview, samples=samples)
         if not name:
             source_issues.append(f"跳过无 bookSourceName 的书源: {src.get('bookSourceUrl')}")
         else:

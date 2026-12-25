@@ -86,6 +86,11 @@ pyinstaller.exe main.spec
 - `get_list_opml.py` 生成公众号订阅 OPML。
 - `rss.xml` 和 `rss.opml` 为生成结果示例。
 
+### xExtension-UrlTildeToUnderscore
+
+- FreshRSS 用户扩展插件，支持在配置页勾选指定的 RSS 订阅源，将文章地址中的 `~` 替换为 `_`（可选同时处理 `%7E` 及正文 `href`/`src` 链接）。
+- 安装与使用说明见 [rss/xExtension-UrlTildeToUnderscore/README.md](./rss/xExtension-UrlTildeToUnderscore/README.md)。
+
 ## xiaohongshu
 
 - `Spider.py` 支持按关键词和排序方式搜索小红书笔记，导出 CSV 并下载图片。

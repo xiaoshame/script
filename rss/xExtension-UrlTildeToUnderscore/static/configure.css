@@ -1,0 +1,123 @@
+.uttu-section {
+	margin: 1rem 0;
+	padding: 0.75rem 1rem;
+	border: 1px solid rgba(128, 128, 128, 0.3);
+	border-radius: 4px;
+}
+
+.uttu-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+}
+
+.uttu-search {
+	flex: 1 1 220px;
+	min-width: 180px;
+	padding: 0.35rem 0.6rem;
+}
+
+.uttu-toolbar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.uttu-summary {
+	font-size: 0.9em;
+	opacity: 0.85;
+}
+
+.uttu-feed-groups {
+	max-height: 460px;
+	overflow-y: auto;
+	border: 1px solid rgba(128, 128, 128, 0.25);
+	border-radius: 4px;
+	padding: 0.5rem;
+}
+
+.uttu-category {
+	margin-bottom: 0.75rem;
+}
+
+.uttu-category:last-child {
+	margin-bottom: 0;
+}
+
+.uttu-category-header {
+	padding: 0.35rem 0.5rem;
+	background: rgba(128, 128, 128, 0.12);
+	border-radius: 3px;
+	font-weight: 600;
+}
+
+.uttu-category-label {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	cursor: pointer;
+}
+
+.uttu-category-count {
+	font-weight: 400;
+	font-size: 0.85em;
+	opacity: 0.75;
+}
+
+.uttu-feed-list {
+	list-style: none;
+	margin: 0.25rem 0 0;
+	padding: 0 0 0 0.75rem;
+}
+
+.uttu-feed-item {
+	margin: 0.15rem 0;
+}
+
+.uttu-feed-item.uttu-hidden,
+.uttu-category.uttu-hidden {
+	display: none;
+}
+
+.uttu-feed-label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.3rem 0.45rem;
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+.uttu-feed-label:hover {
+	background: rgba(128, 128, 128, 0.1);
+}
+
+.uttu-favicon {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	object-fit: contain;
+}
+
+.uttu-feed-meta {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.uttu-feed-name {
+	font-weight: 500;
+	word-break: break-word;
+}
+
+.uttu-feed-url {
+	font-size: 0.82em;
+	opacity: 0.7;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

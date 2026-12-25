@@ -1,0 +1,152 @@
+<?php
+declare(strict_types=1);
+/** @var UrlTildeToUnderscoreExtension $this */
+$categories = $this->getCategoriesWithFeeds();
+$selectedFeedIds = $this->getSelectedFeedIds();
+$selectedLookup = array_fill_keys($selectedFeedIds, true);
+$convertOnDisplay = $this->shouldConvertOnDisplay();
+$convertEncoded = $this->shouldConvertEncoded();
+$convertContentLinks = $this->shouldConvertContentLinks();
+
+$totalFeeds = 0;
+foreach ($categories as $category) {
+	$totalFeeds += count($category->feeds());
+}
+?>
+
+<form action="<?= _url('extension', 'configure', 'e', urlencode($this->getName())) ?>" method="post" class="uttu-form">
+	<input type="hidden" name="_csrf" value="<?= FreshRSS_Auth::csrfToken() ?>" />
+
+	<p class="help"><?= _t('ext.url_tilde_to_underscore.description') ?></p>
+
+	<fieldset class="uttu-section">
+		<legend><?= _t('ext.url_tilde_to_underscore.options_title') ?></legend>
+
+		<div class="form-group">
+			<label class="group-name" for="uttu_convert_on_display">
+				<?= _t('ext.url_tilde_to_underscore.convert_on_display') ?>
+			</label>
+			<div class="group-controls">
+				<label>
+					<input type="checkbox" id="uttu_convert_on_display" name="convert_on_display" value="1" <?= $convertOnDisplay ? 'checked="checked"' : '' ?> />
+					<?= _t('ext.url_tilde_to_underscore.convert_on_display_label') ?>
+				</label>
+				<p class="help"><?= _t('ext.url_tilde_to_underscore.convert_on_display_help') ?></p>
+			</div>
+		</div>
+
+		<div class="form-group">
+			<label class="group-name" for="uttu_convert_encoded">
+				<?= _t('ext.url_tilde_to_underscore.convert_encoded') ?>
+			</label>
+			<div class="group-controls">
+				<label>
+					<input type="checkbox" id="uttu_convert_encoded" name="convert_encoded" value="1" <?= $convertEncoded ? 'checked="checked"' : '' ?> />
+					<?= _t('ext.url_tilde_to_underscore.convert_encoded_label') ?>
+				</label>
+				<p class="help"><?= _t('ext.url_tilde_to_underscore.convert_encoded_help') ?></p>
+			</div>
+		</div>
+
+		<div class="form-group">
+			<label class="group-name" for="uttu_convert_content_links">
+				<?= _t('ext.url_tilde_to_underscore.convert_content_links') ?>
+			</label>
+			<div class="group-controls">
+				<label>
+					<input type="checkbox" id="uttu_convert_content_links" name="convert_content_links" value="1" <?= $convertContentLinks ? 'checked="checked"' : '' ?> />
+					<?= _t('ext.url_tilde_to_underscore.convert_content_links_label') ?>
+				</label>
+				<p class="help"><?= _t('ext.url_tilde_to_underscore.convert_content_links_help') ?></p>
+			</div>
+		</div>
+	</fieldset>
+
+	<fieldset class="uttu-section">
+		<legend><?= _t('ext.url_tilde_to_underscore.feeds_title') ?></legend>
+
+		<?php if ($totalFeeds === 0): ?>
+			<p class="help"><?= _t('ext.url_tilde_to_underscore.no_feeds') ?></p>
+		<?php else: ?>
+			<div class="uttu-toolbar">
+				<input type="search"
+					class="uttu-search"
+					placeholder="<?= htmlspecialchars(_t('ext.url_tilde_to_underscore.search_placeholder'), ENT_COMPAT, 'UTF-8') ?>"
+					aria-label="<?= htmlspecialchars(_t('ext.url_tilde_to_underscore.search_placeholder'), ENT_COMPAT, 'UTF-8') ?>" />
+				<div class="uttu-toolbar-actions">
+					<button type="button" class="btn uttu-select-all"><?= _t('ext.url_tilde_to_underscore.select_all') ?></button>
+					<button type="button" class="btn uttu-deselect-all"><?= _t('ext.url_tilde_to_underscore.deselect_all') ?></button>
+					<span class="uttu-summary">
+						<?= _t('ext.url_tilde_to_underscore.selected_count') ?>:
+						<strong class="uttu-selected-count"><?= count($selectedFeedIds) ?></strong> / <?= $totalFeeds ?>
+					</span>
+				</div>
+			</div>
+
+			<div class="uttu-feed-groups">
+				<?php foreach ($categories as $category): ?>
+					<?php
+					$feeds = $category->feeds();
+					if (empty($feeds)) {
+						continue;
+					}
+					$categoryFeedCount = count($feeds);
+					$categorySelectedCount = 0;
+					foreach ($feeds as $feed) {
+						if (isset($selectedLookup[$feed->id()])) {
+							$categorySelectedCount++;
+						}
+					}
+					$allInCategorySelected = $categorySelectedCount === $categoryFeedCount;
+					?>
+					<div class="uttu-category" data-category-id="<?= $category->id() ?>">
+						<div class="uttu-category-header">
+							<label class="uttu-category-label">
+								<input type="checkbox"
+									class="uttu-category-toggle"
+									<?= $allInCategorySelected ? 'checked="checked"' : '' ?> />
+								<span class="uttu-category-name"><?= htmlspecialchars($category->name(), ENT_COMPAT, 'UTF-8', false) ?></span>
+								<span class="uttu-category-count">(<?= $categorySelectedCount ?>/<?= $categoryFeedCount ?>)</span>
+							</label>
+						</div>
+						<ul class="uttu-feed-list">
+							<?php foreach ($feeds as $feed): ?>
+								<?php
+								$feedId = $feed->id();
+								$feedName = $feed->name();
+								$feedUrl = $feed->url(false);
+								$checked = isset($selectedLookup[$feedId]);
+								$searchText = mb_strtolower(
+									html_entity_decode($feedName . ' ' . $feedUrl, ENT_QUOTES, 'UTF-8'),
+									'UTF-8'
+								);
+								?>
+								<li class="uttu-feed-item" data-search="<?= htmlspecialchars($searchText, ENT_QUOTES, 'UTF-8') ?>">
+									<label class="uttu-feed-label" title="<?= htmlspecialchars($feedUrl, ENT_COMPAT, 'UTF-8', false) ?>">
+										<input type="checkbox"
+											class="uttu-feed-checkbox"
+											name="feed_ids[]"
+											value="<?= $feedId ?>"
+											<?= $checked ? 'checked="checked"' : '' ?> />
+										<img class="favicon uttu-favicon" src="<?= htmlspecialchars($feed->favicon(), ENT_COMPAT, 'UTF-8', false) ?>" alt="" loading="lazy" />
+										<span class="uttu-feed-meta">
+											<span class="uttu-feed-name"><?= htmlspecialchars($feedName, ENT_COMPAT, 'UTF-8', false) ?></span>
+											<span class="uttu-feed-url"><?= htmlspecialchars($feedUrl, ENT_COMPAT, 'UTF-8', false) ?></span>
+										</span>
+									</label>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
+	</fieldset>
+
+	<div class="form-group form-actions">
+		<div class="group-controls">
+			<button type="submit" class="btn btn-important"><?= _t('gen.action.submit') ?></button>
+			<button type="reset" class="btn"><?= _t('gen.action.cancel') ?></button>
+		</div>
+	</div>
+</form>

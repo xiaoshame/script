@@ -1,0 +1,8 @@
+{
+	"name": "URL Tilde To Underscore",
+	"author": "Custom",
+	"description": "Convert ~ to _ in article URLs for selected RSS feeds.",
+	"version": "1.0.0",
+	"entrypoint": "UrlTildeToUnderscore",
+	"type": "user"
+}

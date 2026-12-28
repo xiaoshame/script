@@ -32,8 +32,6 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getResourceText
 // @grant        GM_setClipboard
-// @grant        GM_notification
-// @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
@@ -43,6 +41,7 @@
 // @connect      rssfind.val.run
 // @connect      rssplus.deno.dev
 // @connect      rssplus.mdict.workers.dev
+// @connect      *
 // @noframes
 // @run-at     document-idle
 // @downloadURL https://update.greasyfork.org/scripts/373252/RSS%2B%20%3A%20Show%20Site%20All%20RSS.user.js
@@ -117,6 +116,8 @@
         settingFreshrssDomain: "设置 FreshRSS 的域名",
         settingMinifluxDomain: "设置 Miniflux 的域名",
         domainIsWrong: "服务器地址格式有误，请检查",
+        requiredField: "此项为必填",
+        invalidUrl: "请输入正确的 URL（带 http/https）",
         enableQRCode: "启用二维码",
         enabled: "已启用",
         disabled: "已禁用",
@@ -141,6 +142,8 @@
         settingFreshrssDomain: "Set FreshRSS domain",
         settingMinifluxDomain: "Set Miniflux domain",
         domainIsWrong: "Error in domain name format. Please check",
+        requiredField: "This field is required",
+        invalidUrl: "Please enter a valid URL (with http/https)",
         enableQRCode: "Enable QR code",
         enabled: "Enabled",
         disabled: "Disabled",
@@ -205,7 +208,7 @@
       this.state = {
         foundRSS: new Set(),
         validRSS: new Map(),
-        invalidRSS: new Set(),
+        invalidRSS: new Map(),
         settings: {
           subscriptionService: 'feedly',
           enableQRCode: true,
@@ -216,13 +219,26 @@
           freshrssDomain: 'https://freshrss.org',
           minifluxDomain: 'https://miniflux.app'
         },
-        maxZIndex: 0,
+        maxZIndex: 2147483640,
         isDragging: false,
         isContainerDragging: false,
         dragStartX: 0,
         dragStartY: 0,
         hasMoved: false
       };
+
+      this.rulerCache = null;
+      this.qrCache = new Map();
+      this.activeQrUrl = null;
+      this.scanId = 0;
+      this.activeControllers = new Set();
+      this.lastUrl = location.href;
+      this.uiUpdateTimer = null;
+      this.pendingLinks = new Set();
+      this.mutationTimer = null;
+      this.urlChangeTimer = null;
+      this.containerAnchor = 'bottom';
+      this.isSettingsOpen = false;
 
       // 获取当前语言 - 修复i18n问题
       const browserLang = navigator.language || navigator.userLanguage || 'en';
@@ -234,34 +250,26 @@
 
     init() {
       this.loadSettings();
-      this.calculateMaxZIndex();
-      this.createUI();
+      if (typeof GM_registerMenuCommand === 'function') {
+        GM_registerMenuCommand(this.t.setting, () => this.showSettings());
+      }
       this.detectRSS();
       this.setupMutationObserver();
       this.setupUrlObserver();
     }
 
-    // 计算页面最大z-index
-    calculateMaxZIndex() {
-      let max = 0;
-      document.querySelectorAll('*').forEach(el => {
-        const z = parseInt(window.getComputedStyle(el).zIndex) || 0;
-        if (z > max) max = z;
-      });
-      this.state.maxZIndex = max;
-    }
-
     // 创建UI
     createUI() {
+      if (this.shadowHost) return;
+
       // 创建Shadow DOM
       this.shadowHost = document.createElement('rss-plus');
       this.shadowHost.id = 'rss-plus-shadow-host';
       document.body.appendChild(this.shadowHost);
       this.shadowRoot = this.shadowHost.attachShadow({ mode: 'open' });  // 兼容性更好
 
-      // 添加样式
-      const style = document.createElement('style');
-      style.textContent = `
+      // 添加样式（优先使用 adoptedStyleSheets 以兼容严格 CSP 页面）
+      const cssText = `
 * {
   margin: 0;
   padding: 0;
@@ -269,6 +277,9 @@
 }
 :host {
   all: initial;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   /* 1. 让影子根支持两套配色，浏览器会先换好默认 Canvas/CanvasText */
   color-scheme: light dark;
 
@@ -291,14 +302,10 @@
   --btn-secondary-hover: light-dark(#e5e7eb, #4b5563);
   --scroll-thumb:     light-dark(rgba(156,163,175,.3), rgba(75,85,99,.5));
   --scroll-thumb-hover: light-dark(rgba(156,163,175,.5), rgba(75,85,99,.7));
-}
-body {
-  font-family: -system-ui;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --shadow:           light-dark(0 4px 12px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.4));
+  --shadow-hover:     light-dark(0 6px 16px rgba(0,0,0,.18), 0 6px 16px rgba(0,0,0,.55));
 }
 /* ---------- 通用文字色 ---------- */
-body,
 #rss-counter,
 #rss-container,
 #rss-list,
@@ -489,6 +496,11 @@ body,
   width: 420px;
   border: 1px solid var(--border);
 }
+#settings-modal h3 {
+  margin-bottom: 10px;
+  font-size: 18px;
+  color: var(--fg);
+}
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -620,6 +632,28 @@ body,
   }
 }
 
+/* ---------- Toast 提示 ---------- */
+.rss-toast {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  padding: 12px 24px;
+  border-radius: 24px;
+  font-size: 14px;
+  z-index: ${this.state.maxZIndex + 4};
+  pointer-events: none;
+  animation: rssToastFadeInOut 2s ease-in-out forwards;
+}
+@keyframes rssToastFadeInOut {
+  0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+  20% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  80% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+}
+
 /* ---------- 打印隐藏 ---------- */
 @media print {
   :host {
@@ -627,7 +661,22 @@ body,
   }
 }
             `;
-      this.shadowRoot.appendChild(style);
+      let styleApplied = false;
+      if ('adoptedStyleSheets' in this.shadowRoot && typeof CSSStyleSheet !== 'undefined') {
+        try {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(cssText);
+          this.shadowRoot.adoptedStyleSheets = [sheet];
+          styleApplied = true;
+        } catch (e) {
+          styleApplied = false;
+        }
+      }
+      if (!styleApplied) {
+        const style = document.createElement('style');
+        style.textContent = cssText;
+        this.shadowRoot.appendChild(style);
+      }
 
       // 创建计数按钮
       this.counter = document.createElement('div');
@@ -639,6 +688,7 @@ body,
       // 创建容器
       this.container = document.createElement('div');
       this.container.id = 'rss-container';
+      this.container.style.display = 'none';
       this.container.innerHTML = `
                 <div id="rss-header">
                     <div id="rss-title">${this.t.feed}0</div>
@@ -666,17 +716,20 @@ body,
       // 创建二维码容器
       this.qrCode = document.createElement('div');
       this.qrCode.className = 'qr-code';
+      this.qrCode.style.display = 'none';
       this.shadowRoot.appendChild(this.qrCode);
 
       // 创建设置模态框
       this.modalOverlay = document.createElement('div');
       this.modalOverlay.className = 'modal-overlay';
+      this.modalOverlay.style.display = 'none';
       this.shadowRoot.appendChild(this.modalOverlay);
 
       this.settingsModal = document.createElement('div');
       this.settingsModal.id = 'settings-modal';
+      this.settingsModal.style.display = 'none';
       this.settingsModal.innerHTML = `
-                <h3 style="margin-bottom: 10px; font-size: 18px; color: #1f2937;">${this.t.setting}</h3>
+                <h3>${this.t.setting}</h3>
                 <div class="setting-group">
                     <label class="setting-label">${this.t.subscriptionMode}</label>
                     <select class="setting-select" id="subscription-service">
@@ -694,6 +747,7 @@ body,
                 <div class="setting-group domain-setting" id="inoreader-domain-setting">
                     <label class="setting-label">${this.t.settingInoreaderDomain}</label>
                     <input type="text" class="setting-input" id="inoreader-domain" placeholder="https://www.inoreader.com">
+                    <div class="error-tip"></div>
                 </div>
 
                 <div class="setting-group domain-setting required-domain" id="tinytinyrss-domain-setting">
@@ -717,6 +771,7 @@ body,
                 <div class="setting-group">
                     <label class="setting-label">${this.t.settingRSShubDomain}</label>
                     <input type="text" class="setting-input" id="rsshub-base" placeholder="https://rsshub.app">
+                    <div class="error-tip"></div>
                 </div>
 
                 <div class="setting-group">
@@ -795,7 +850,7 @@ body,
 
       // 显示对应的域名设置
       const domainSettings = {
-        // 'inoreader': 'inoreader-domain-setting',
+        'inoreader': 'inoreader-domain-setting',
         'tinytinyrss': 'tinytinyrss-domain-setting',
         'freshrss': 'freshrss-domain-setting',
         'miniflux': 'miniflux-domain-setting'
@@ -809,22 +864,19 @@ body,
     // 设置计数按钮拖动
     setupDrag() {
       const dragThreshold = 5;          // 像素阈值
-      let pressTimer       = null;      // 长按定时器
-      let dragStartedHere = false;   // ★ 新增：标记拖动是否由按钮发起
+      let pressTimer = null;            // 长按定时器
 
       /* ---------- 启动拖动 ---------- */
       const startDrag = (x, y) => {
-        dragStartedHere = true;
         this.state.isDragging = true;
-        this.state.hasMoved    = false;
-        this.state.dragStartX  = x;
-        this.state.dragStartY  = y;
+        this.state.hasMoved = false;
+        this.state.dragStartX = x;
+        this.state.dragStartY = y;
         const rect = this.counter.getBoundingClientRect();
         this.state.initialX = rect.left;
         this.state.initialY = rect.top;
-        this.counter.style.cursor      = 'grabbing';
-        this.counter.style.transition  = 'none';
-        // console.log("开始拖动：" + dragStartedHere + " - " + handled);
+        this.counter.style.cursor = 'grabbing';
+        this.counter.style.transition = 'none';
       };
 
       /* ---------- 移动处理 ---------- */
@@ -838,44 +890,44 @@ body,
         }
         if (this.state.hasMoved) {
           this.counter.style.left = `${this.state.initialX + dx}px`;
-          this.counter.style.top  = `${this.state.initialY + dy}px`;
+          this.counter.style.top = `${this.state.initialY + dy}px`;
           this.counter.style.right = 'auto';
           this.counter.style.bottom = 'auto';
         }
       };
 
-      /* ---------- 结束处理 ---------- */
-      const endHandler = (e) => {
-        // console.log("结束处理器：" + dragStartedHere + " - " + handled);
+      const cleanupListeners = () => {
         clearTimeout(pressTimer);
+        pressTimer = null;
         document.removeEventListener('mousemove', onMoveMouse);
         document.removeEventListener('mouseup', onEndMouse);
         document.removeEventListener('touchmove', onMoveTouch);
         document.removeEventListener('touchend', onEndTouch);
-        // if(!dragStartedHere || handled) return;
-        // handled = true;
-        // cleanup();
-        if (this.state.hasMoved) {
+        this.state.isDragging = false;
+        this.state.hasMoved = false;
+        this.counter.style.cursor = 'pointer';
+        this.counter.style.transition = 'all .2s ease';
+      };
+
+      /* ---------- 结束处理 ---------- */
+      const endHandler = () => {
+        const moved = this.state.hasMoved;
+        cleanupListeners();
+        if (moved) {
           this.snapToEdge();
         } else {
           this.showContainer();
         }
-
-        this.state.isDragging = false;
-        this.state.hasMoved = false;
-        dragStartedHere = false;
-        // handled = false;
-        this.counter.style.cursor = 'pointer';
-        this.counter.style.transition = 'all .2s ease';
       };
+
       /* ========== 鼠标事件 ========== */
       const onMoveMouse = (e) => moveHandler(e.clientX, e.clientY);
       const onEndMouse = (e) => {
-        // console.log("鼠标结束");
         e.preventDefault();
         endHandler();
       };
       this.counter.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
         e.preventDefault();
         pressTimer = setTimeout(() => {
           startDrag(e.clientX, e.clientY);
@@ -896,6 +948,7 @@ body,
         endHandler();
       };
       this.counter.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 0) return;
         e.preventDefault();
         const t = e.touches[0];
         pressTimer = setTimeout(() => startDrag(t.clientX, t.clientY), 200);
@@ -904,18 +957,7 @@ body,
       });
 
       /* ========== 意外中断 ========== */
-      // this.counter.addEventListener('touchcancel', cleanup);
-      this.counter.addEventListener('touchcancel', () => {
-        // console.log("cleanup" + onMoveMouse + " moved" + onMoveTouch);
-        clearTimeout(pressTimer);
-        document.removeEventListener('touchmove', onTouchMove);
-        document.removeEventListener('touchend', onTouchEnd);
-        this.state.isDragging = false;
-        this.state.hasMoved = false;
-        dragStartedHere = false;
-        this.counter.style.cursor = 'pointer';
-        this.counter.style.transition = 'all 0.2s ease';
-      });
+      this.counter.addEventListener('touchcancel', cleanupListeners);
     }
 
     // 修复后的贴边方法
@@ -964,44 +1006,44 @@ body,
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
 
-      // 判断计数按钮在左侧还是右侧
+      // 判断计数按钮在左侧还是右侧、上方还是下方
       const isOnLeft = (counterRect.left + (counterRect.width / 2)) < (viewportWidth / 2);
       const isOnTop = (counterRect.top + counterRect.height / 2) < (viewportHeight / 2);
+      this.containerAnchor = isOnTop ? 'top' : 'bottom';
 
-      // 重置容器位置
-      this.container.style.height = '';
+      // 重置容器高度
+      this.container.style.height = 'auto';
 
-      // 设置容器位置
+      // 设置容器水平位置
       if (isOnLeft) {
-        // 在左侧，以左下角为基准展开
-        this.container.style.left = counterRect.left + 'px';
+        this.container.style.left = `${Math.max(pad, counterRect.left)}px`;
         this.container.style.right = '';
       } else {
-        // 在右侧，以右下角为基准展开
         this.container.style.left = '';
-        this.container.style.right = (viewportWidth - counterRect.right) + 'px';
+        this.container.style.right = `${Math.max(pad, viewportWidth - counterRect.right)}px`;
       }
 
-      if (isOnTop){
-        this.container.style.top = counterRect.top + 'px';
+      // 设置容器垂直位置（附带合法 px 单位）
+      if (isOnTop) {
+        const topPos = Math.max(pad, counterRect.top);
+        const maxContainerHeight = Math.max(120, viewportHeight - topPos - pad);
+        this.container.style.top = `${topPos}px`;
         this.container.style.bottom = '';
-        this.container.style.maxHeight = viewportHeight - counterRect.height - pad;
-        this.rssList.style.maxHeight = viewportHeight - counterRect.bottom - pad - 52;
+        this.container.style.maxHeight = `${maxContainerHeight}px`;
+        this.rssList.style.maxHeight = `${Math.max(60, maxContainerHeight - 52)}px`;
       } else {
+        const bottomPos = Math.max(pad, viewportHeight - counterRect.bottom);
+        const maxContainerHeight = Math.max(120, viewportHeight - bottomPos - pad);
         this.container.style.top = '';
-        this.container.style.bottom = (viewportHeight - counterRect.bottom) + 'px';
-        this.container.style.maxHeight = counterRect.bottom;
-        this.rssList.style.maxHeight = counterRect.top - pad - 52;
+        this.container.style.bottom = `${bottomPos}px`;
+        this.container.style.maxHeight = `${maxContainerHeight}px`;
+        this.rssList.style.maxHeight = `${Math.max(60, maxContainerHeight - 52)}px`;
       }
 
       // 显示容器
       this.counter.style.display = 'none';
       this.container.style.display = 'block';
-
-      // 确保容器在可视区域内
-      // setTimeout(() => {
-      //   this.ensureContainerInViewport();
-      // }, 10);
+      this.adjustContainerHeight();
     }
 
     // 隐藏容器
@@ -1012,97 +1054,154 @@ body,
 
     // 调整容器高度
     adjustContainerHeight() {
-      const listContainer = this.container.querySelector('#rss-list');
-      const headerHeight = this.container.querySelector('#rss-header').offsetHeight;
+      if (!this.container || this.container.style.display === 'none') return;
+
+      const pad = 20;
+      const headerHeight = this.container.querySelector('#rss-header').offsetHeight || 52;
       const viewportHeight = window.innerHeight;
-      const containerBottom = parseInt(this.container.style.bottom) || 0;
+      const anchorOffset = this.containerAnchor === 'top'
+        ? (parseFloat(this.container.style.top) || pad)
+        : (parseFloat(this.container.style.bottom) || pad);
 
-      // 计算可用高度
-      const availableHeight = viewportHeight - containerBottom - headerHeight - 40; // 40为边距
+      const availableHeight = Math.max(120, viewportHeight - anchorOffset - pad);
+      const maxListHeight = Math.max(60, availableHeight - headerHeight);
 
-      // 获取列表内容高度
-      const listContentHeight = listContainer.scrollHeight;
+      this.container.style.height = 'auto';
+      this.container.style.maxHeight = `${availableHeight}px`;
+      this.rssList.style.maxHeight = `${maxListHeight}px`;
+    }
 
-      // 设置容器高度
-      if (listContentHeight < availableHeight) {
-        this.container.style.height = (listContentHeight + headerHeight) + 'px';
-        this.container.style.maxHeight = '';
-      } else {
-        this.container.style.height = '';
-        this.container.style.maxHeight = availableHeight + 'px';
+    normalizeDomain(value, fallback = '') {
+      const trimmed = (value || '').trim();
+      if (!trimmed) return fallback;
+      return trimmed.replace(/\/+$/, '');
+    }
+
+    applyRsshubTransform(rawUrl) {
+      let finalUrl = rawUrl;
+      if (/^https?:\/\/rsshub\.app/i.test(finalUrl)) {
+        const rsshubDomain = this.normalizeDomain(this.state.settings.rsshubBase);
+        if (rsshubDomain) {
+          finalUrl = finalUrl.replace(/^https?:\/\/rsshub\.app/i, rsshubDomain);
+        }
+
+        const rsshubAccessKey = (this.state.settings.rsshubAccessKey || '').trim();
+        if (rsshubAccessKey) {
+          try {
+            const uri = new URL(finalUrl);
+            uri.searchParams.set('key', rsshubAccessKey);
+            finalUrl = uri.href;
+          } catch {
+            // 保持原 URL
+          }
+        }
       }
+      return finalUrl;
     }
 
     // 加载设置
     loadSettings() {
-      // const saved = localStorage.getItem('rssDetectorSettings');
-      // const saved = GM_getValue("rssDetectorSettings");
-      // if (saved) {
-      //   this.state.settings = { ...this.state.settings, ...JSON.parse(saved) };
-      // }
-      this.state.settings.subscriptionService = GM_getValue('rss_service', "feedly");
-      this.state.settings.rsshubBase = GM_getValue("rsshub_domain", "https://rsshub.app");
-      this.state.settings.rsshubAccessKey = GM_getValue("rsshub_access_key", "");
-      // this.state.settings.inoreaderDomain = GM_getValue("inoreader_domain", "https://www.inoreader.com");
-      this.state.settings.tinytinyrssDomain = GM_getValue("tinytinyrss_domain", "");
-      this.state.settings.freshrssDomain = GM_getValue("freshrss_domain", "");
-      this.state.settings.minifluxDomain = GM_getValue("miniflux_domain", "");
+      this.state.settings.subscriptionService = GM_getValue('rss_service', 'feedly');
+      this.state.settings.rsshubBase = this.normalizeDomain(GM_getValue('rsshub_domain', 'https://rsshub.app'), 'https://rsshub.app');
+      this.state.settings.rsshubAccessKey = GM_getValue('rsshub_access_key', '');
+      this.state.settings.inoreaderDomain = this.normalizeDomain(GM_getValue('inoreader_domain', 'https://www.inoreader.com'), 'https://www.inoreader.com');
+      this.state.settings.tinytinyrssDomain = this.normalizeDomain(GM_getValue('tinytinyrss_domain', ''));
+      this.state.settings.freshrssDomain = this.normalizeDomain(GM_getValue('freshrss_domain', ''));
+      this.state.settings.minifluxDomain = this.normalizeDomain(GM_getValue('miniflux_domain', ''));
       this.state.settings.enableQRCode = GM_getValue('enable_qr_code', true);
     }
 
     // 保存设置
     saveSettings() {
-      // localStorage.setItem('rssDetectorSettings', JSON.stringify(this.state.settings));
-      // GM_setValue("rssDetectorSettings", JSON.stringify(this.state.settings));
       GM_setValue('rss_service', this.state.settings.subscriptionService);
-      GM_setValue("rsshub_domain", this.state.settings.rsshubBase);
-      GM_setValue("rsshub_access_key", this.state.settings.rsshubAccessKey);
-      // GM_setValue("inoreader_domain", this.state.settings.inoreaderDomain);
-      GM_setValue("tinytinyrss_domain", this.state.settings.tinytinyrssDomain);
-      GM_setValue("freshrss_domain", this.state.settings.freshrssDomain);
-      GM_setValue("miniflux_domain", this.state.settings.minifluxDomain);
+      GM_setValue('rsshub_domain', this.state.settings.rsshubBase);
+      GM_setValue('rsshub_access_key', this.state.settings.rsshubAccessKey);
+      GM_setValue('inoreader_domain', this.state.settings.inoreaderDomain);
+      GM_setValue('tinytinyrss_domain', this.state.settings.tinytinyrssDomain);
+      GM_setValue('freshrss_domain', this.state.settings.freshrssDomain);
+      GM_setValue('miniflux_domain', this.state.settings.minifluxDomain);
       GM_setValue('enable_qr_code', this.state.settings.enableQRCode);
     }
 
     // 显示设置
     showSettings() {
+      if (!this.shadowHost) {
+        this.createUI();
+      } else if (!this.shadowHost.isConnected) {
+        document.body.appendChild(this.shadowHost);
+      }
+
       // 填充当前设置
       this.settingsModal.querySelector('#subscription-service').value = this.state.settings.subscriptionService;
       this.settingsModal.querySelector('#rsshub-base').value = this.state.settings.rsshubBase;
       this.settingsModal.querySelector('#rsshub-access-key').value = this.state.settings.rsshubAccessKey;
-      // this.settingsModal.querySelector('#inoreader-domain').value = this.state.settings.inoreaderDomain;
+      this.settingsModal.querySelector('#inoreader-domain').value = this.state.settings.inoreaderDomain;
       this.settingsModal.querySelector('#tinytinyrss-domain').value = this.state.settings.tinytinyrssDomain;
       this.settingsModal.querySelector('#freshrss-domain').value = this.state.settings.freshrssDomain;
       this.settingsModal.querySelector('#miniflux-domain').value = this.state.settings.minifluxDomain;
       this.settingsModal.querySelector('#enable-qrcode').checked = this.state.settings.enableQRCode;
 
+      // 清除上次残留的错误样式
+      this.settingsModal.querySelectorAll('.setting-input.error').forEach(el => el.classList.remove('error'));
+      this.settingsModal.querySelectorAll('.error-tip').forEach(el => {
+        el.style.display = 'none';
+      });
+
       // 切换域名设置显示
       this.toggleDomainSettings(this.state.settings.subscriptionService);
 
+      this.isSettingsOpen = true;
       this.modalOverlay.style.display = 'block';
       this.settingsModal.style.display = 'block';
     }
 
     // 隐藏设置
     hideSettings() {
-      this.modalOverlay.style.display = 'none';
-      this.settingsModal.style.display = 'none';
+      this.isSettingsOpen = false;
+      if (this.modalOverlay) this.modalOverlay.style.display = 'none';
+      if (this.settingsModal) this.settingsModal.style.display = 'none';
+      if (this.state.validRSS.size + this.state.invalidRSS.size === 0 && this.shadowHost && this.shadowHost.isConnected) {
+        this.shadowHost.remove();
+      }
     }
 
     // 保存设置
     saveSettingsFromModal() {
+      const prevRsshubBase = this.state.settings.rsshubBase;
+      const prevRsshubKey = this.state.settings.rsshubAccessKey;
+      const prevEnableQRCode = this.state.settings.enableQRCode;
+
       this.state.settings.subscriptionService = this.settingsModal.querySelector('#subscription-service').value;
-      this.state.settings.rsshubBase = this.settingsModal.querySelector('#rsshub-base').value;
-      this.state.settings.rsshubAccessKey = this.settingsModal.querySelector('#rsshub-access-key').value;
-      // this.state.settings.inoreaderDomain = this.settingsModal.querySelector('#inoreader-domain').value;
-      this.state.settings.tinytinyrssDomain = this.settingsModal.querySelector('#tinytinyrss-domain').value;
-      this.state.settings.freshrssDomain = this.settingsModal.querySelector('#freshrss-domain').value;
-      this.state.settings.minifluxDomain = this.settingsModal.querySelector('#miniflux-domain').value;
+      this.state.settings.rsshubBase = this.normalizeDomain(this.settingsModal.querySelector('#rsshub-base').value, 'https://rsshub.app');
+      this.state.settings.rsshubAccessKey = this.settingsModal.querySelector('#rsshub-access-key').value.trim();
+      this.state.settings.inoreaderDomain = this.normalizeDomain(this.settingsModal.querySelector('#inoreader-domain').value, 'https://www.inoreader.com');
+      this.state.settings.tinytinyrssDomain = this.normalizeDomain(this.settingsModal.querySelector('#tinytinyrss-domain').value);
+      this.state.settings.freshrssDomain = this.normalizeDomain(this.settingsModal.querySelector('#freshrss-domain').value);
+      this.state.settings.minifluxDomain = this.normalizeDomain(this.settingsModal.querySelector('#miniflux-domain').value);
       this.state.settings.enableQRCode = this.settingsModal.querySelector('#enable-qrcode').checked;
 
       this.saveSettings();
       this.hideSettings();
+
+      const rsshubChanged = prevRsshubBase !== this.state.settings.rsshubBase || prevRsshubKey !== this.state.settings.rsshubAccessKey;
+      if (rsshubChanged && this.state.validRSS.size > 0) {
+        const rebuilt = new Map();
+        this.state.validRSS.forEach((info, currentUrl) => {
+          const baseUrl = info.resolvedUrl || currentUrl;
+          const nextUrl = this.applyRsshubTransform(baseUrl);
+          rebuilt.set(nextUrl, info);
+        });
+        this.state.validRSS = rebuilt;
+      }
+
+      if (rsshubChanged || prevEnableQRCode !== this.state.settings.enableQRCode) {
+        if (!this.state.settings.enableQRCode) {
+          this.hideQRCode();
+        }
+        this.updateUI();
+      }
     }
+
     // 简单的 URL 合法性检查
     isValidUrl(str) {
       try {
@@ -1115,37 +1214,41 @@ body,
 
     // 统一校验必填 + 格式
     validateRequiredDomains() {
-      const required = [
-        { id: 'tinytinyrss-domain',  service: 'tinytinyrss' },
-        { id: 'freshrss-domain',     service: 'freshrss' },
-        { id: 'miniflux-domain',     service: 'miniflux' }
+      const currentService = this.settingsModal.querySelector('#subscription-service').value;
+      const fields = [
+        { id: 'inoreader-domain', required: false, active: currentService === 'inoreader' },
+        { id: 'tinytinyrss-domain', required: true, active: currentService === 'tinytinyrss' },
+        { id: 'freshrss-domain', required: true, active: currentService === 'freshrss' },
+        { id: 'miniflux-domain', required: true, active: currentService === 'miniflux' },
+        { id: 'rsshub-base', required: false, active: true }
       ];
       let ok = true;
 
-      required.forEach(({ id, service }) => {
-        const input  = this.settingsModal.querySelector(`#${id}`);
-        const tip    = input.parentElement.querySelector('.error-tip');
-        const value  = input.value.trim();
-
-        // 如果当前选中的服务就是它，则必填
-        const currentService = this.settingsModal.querySelector('#subscription-service').value;
-        const isRequired = currentService === service;
+      fields.forEach(({ id, required, active }) => {
+        const input = this.settingsModal.querySelector(`#${id}`);
+        if (!input) return;
+        const tip = input.parentElement.querySelector('.error-tip');
+        const value = input.value.trim();
 
         input.classList.remove('error');
-        tip.style.display = 'none';
+        if (tip) tip.style.display = 'none';
 
-        if (isRequired) {
-          if (!value) {
-            tip.textContent = '此项为必填';
+        if (!active) return;
+
+        if (required && !value) {
+          if (tip) {
+            tip.textContent = this.t.requiredField;
             tip.style.display = 'block';
-            input.classList.add('error');
-            ok = false;
-          } else if (!this.isValidUrl(value)) {
-            tip.textContent = '请输入正确的 URL（带 http/https）';
-            tip.style.display = 'block';
-            input.classList.add('error');
-            ok = false;
           }
+          input.classList.add('error');
+          ok = false;
+        } else if (value && !this.isValidUrl(value)) {
+          if (tip) {
+            tip.textContent = this.t.invalidUrl;
+            tip.style.display = 'block';
+          }
+          input.classList.add('error');
+          ok = false;
         }
       });
 
@@ -1159,7 +1262,7 @@ body,
 
       for (const link of links) {
         const { href, type, title } = link;
-        if (type && (type.match(/.+\/(rss|rdf|atom|feed\+json)/i) || type.match(/^text\/xml$/i))) {
+        if (href && type && (type.match(/.+\/(rss|rdf|atom|feed\+json)/i) || type.match(/^text\/xml$/i))) {
           rssLinks.push({
             url: href,
             title: title || document.title || this.t.noTitle,
@@ -1177,6 +1280,7 @@ body,
 
       for (const link of links) {
         const href = link.href;
+        if (!href) continue;
         // 非url的舍去
         if(!/^(?:(?:https?:)?\/\/)?(?:[^\/\s:@]+(?::[^\/\s:@]+)?@)?(?:\[[0-9a-f:]+\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d{2,5})?(?:\/[^\s?#]*)?(?:\?[^\s#]*)?(?:#\S*)?$/i.test(href)
           && !/^\/[^\s#]*$/i.test(href)
@@ -1188,7 +1292,7 @@ body,
         if (CONSTANTS.RSS_PATTERNS.some(pattern => pattern.test(href))) {
           rssLinks.push({
             url: href,
-            title: link.title || link.textContent || document.title || this.t.noTitle,
+            title: (link.title || link.textContent || '').trim() || document.title || this.t.noTitle,
             reliable: true
           });
         }
@@ -1246,240 +1350,268 @@ body,
     }
 
     // 5. 请求远程的RSS规则本地执行
-    async findFeedsFromCloud() {
+    async findFeedsFromCloud(scanId = this.scanId) {
       const url = location.href;
       const res = document.documentElement.outerHTML;
 
       try {
-        // 示例：豆瓣
         try {
           return this.findFeedsByEval(url, res);
         } catch (e) {
           console.error("无法通过 Eval 执行：", e);
-          return await this.findFeedsFromAPI(url);
+          return await this.findFeedsFromAPI(url, scanId);
         }
       } catch (e) {
         console.error("无法通过远程规则执行：", e);
       }
       return [];
     }
+
     findFeedsByEval(url, res) {
       const rssLinks = [];
-      return function(jsStr, url, res) {
-        if (jsStr.trim().length === 0) {
+      if (!this.rulerCache) {
+        const jsStr = GM_getResourceText('RulerJs');
+        if (!jsStr || jsStr.trim().length === 0) {
           throw new Error("未获取到可执行脚本");
         }
-        const Ruler = Function(`"use strict";return (${jsStr})`)();
+        this.rulerCache = Function(`"use strict";return (${jsStr})`).call(window);
+      }
 
-        const list = Ruler.find(url, res);
-        if (!list) {
-          return rssLinks;
-        }
-        list.forEach(element => {
-          rssLinks.push({url: element.link, title: element.title || document.title, reliable: true});
-        });
+      const list = this.rulerCache.find(url, res);
+      if (!list) {
         return rssLinks;
-      }.call(window, GM_getResourceText('RulerJs'), url, res);
+      }
+      list.forEach(element => {
+        if (element && element.link) {
+          rssLinks.push({
+            url: element.link,
+            title: element.title || document.title || this.t.noTitle,
+            reliable: true
+          });
+        }
+      });
+      return rssLinks;
     }
 
-    // 6. 请求API获取RSS源 - 注释掉
-    async findFeedsFromAPI(url) {
+    // 6. 请求API获取RSS源
+    async findFeedsFromAPI(url, scanId = this.scanId) {
       const proxy = CONSTANTS.PROXY_LIST[Math.floor(Math.random() * CONSTANTS.PROXY_LIST.length)];
+      const controller = this.createRequestController();
+      const timer = setTimeout(() => controller.abort(), 5000);
 
       try {
         const response = await fetch(`${proxy}api/find?url=${encodeURIComponent(url)}`, {
-          method: 'get',
-          timeout: 5000
+          method: 'GET',
+          timeout: 5000,
+          signal: controller.signal
         });
+
+        if (scanId !== this.scanId) return [];
 
         if (response.status === 200) {
           const obj = JSON.parse(await response.text());
           if (obj && Array.isArray(obj)) {
-            return obj.map(item => ({
-              url: item.link,
-              title: item.title || document.title || this.t.noTitle,
-              reliable: true
-            }));
+            return obj
+              .filter(item => item && item.link)
+              .map(item => ({
+                url: item.link,
+                title: item.title || document.title || this.t.noTitle,
+                reliable: true
+              }));
           }
         }
       } catch (err) {
-        console.error('rss 检测 feed 异常：', err);
+        if (!err || err.name !== 'AbortError') {
+          console.error('rss 检测 feed 异常：', err);
+        }
+      } finally {
+        clearTimeout(timer);
+        this.releaseRequestController(controller);
       }
       return [];
     }
 
-    // 检测RSS
-    async detectRSS() {
-      const candidates = new Set();
-
-      // 1. 查找已声明的RSS（高可信度）
-      const credibleFeeds = this.findFeedsFromMeta();
-      credibleFeeds.forEach(feed => candidates.add(JSON.stringify(feed)));
-
-      // 2. 查找页面上链接中带有rss特征（低可信度）
-      const dubiousFeeds = this.findFeedsFromLinks(document.links || document.getElementsByTagName("a"));
-      dubiousFeeds.forEach(feed => candidates.add(JSON.stringify(feed)));
-
-      // 3. 请求远程的RSS规则本地执行
-      const cloudFeeds = await this.findFeedsFromCloud();
-      cloudFeeds.forEach(feed => candidates.add(JSON.stringify(feed)));
-
-      // 4. 根据页面特征猜测可能的RSS源
-      const guessedFeeds = this.findFeedsFromGuess();
-      guessedFeeds.forEach(feed => candidates.add(JSON.stringify(feed)));
-
-      // 验证RSS
-      const validationPromises = Array.from(candidates).map(async candidate => {
-        const feed = JSON.parse(candidate);
-        await this.validateRSS(feed);
-        // 更新UI
-        this.updateUI();
-      });
-
-      await Promise.all(validationPromises);
+    createRequestController() {
+      const controller = new AbortController();
+      this.activeControllers.add(controller);
+      return controller;
     }
 
-    // 检查新增链接是否为RSS源
-    async checkNewLinksForRSS(links) {
-      const dubiousFeeds = this.findFeedsFromLinks(links);
-      // 验证新增的RSS
-      for (const feed of dubiousFeeds) {
-        if (!this.state.foundRSS.has(feed.url)) {
-          await this.validateRSS(feed);
-          // 更新UI
-          this.updateUI();
+    releaseRequestController(controller) {
+      this.activeControllers.delete(controller);
+    }
+
+    abortPendingRequests() {
+      this.activeControllers.forEach(controller => {
+        try {
+          controller.abort();
+        } catch {
+          // ignore
         }
+      });
+      this.activeControllers.clear();
+    }
+
+    mergeFeedCandidate(candidateMap, feed) {
+      if (!feed || !feed.url) return;
+      const normalizedTitle = (feed.title || '').trim() || document.title || this.t.noTitle;
+      const existing = candidateMap.get(feed.url);
+      if (existing) {
+        existing.reliable = existing.reliable || Boolean(feed.reliable);
+        const existingIsGeneric = !existing.title || existing.title === document.title || existing.title === this.t.noTitle;
+        const nextIsSpecific = normalizedTitle !== document.title && normalizedTitle !== this.t.noTitle;
+        if (existingIsGeneric && nextIsSpecific) {
+          existing.title = normalizedTitle;
+        }
+      } else {
+        candidateMap.set(feed.url, {
+          url: feed.url,
+          title: normalizedTitle,
+          reliable: Boolean(feed.reliable)
+        });
       }
     }
 
+    async runWithConcurrency(items, limit, worker) {
+      if (!items.length) return;
+      let index = 0;
+      const workerCount = Math.min(limit, items.length);
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (index < items.length) {
+          const current = items[index++];
+          await worker(current);
+        }
+      });
+      await Promise.all(workers);
+    }
+
+    // 检测RSS
+    async detectRSS(scanId = this.scanId) {
+      const candidateMap = new Map();
+
+      // 1. 查找已声明的RSS（高可信度）
+      this.findFeedsFromMeta().forEach(feed => this.mergeFeedCandidate(candidateMap, feed));
+
+      // 2. 查找页面上链接中带有rss特征
+      this.findFeedsFromLinks(document.links || document.getElementsByTagName("a"))
+        .forEach(feed => this.mergeFeedCandidate(candidateMap, feed));
+
+      // 3. 请求远程的RSS规则本地执行
+      const cloudFeeds = await this.findFeedsFromCloud(scanId);
+      if (scanId !== this.scanId) return;
+      cloudFeeds.forEach(feed => this.mergeFeedCandidate(candidateMap, feed));
+
+      // 4. 根据页面特征猜测可能的RSS源
+      this.findFeedsFromGuess().forEach(feed => this.mergeFeedCandidate(candidateMap, feed));
+
+      // 限制并发验证RSS，避免瞬时高并发请求
+      const feeds = Array.from(candidateMap.values());
+      await this.runWithConcurrency(feeds, 5, async (feed) => {
+        if (scanId !== this.scanId) return;
+        await this.validateRSS(feed, scanId);
+      });
+    }
+
+    // 检查新增链接是否为RSS源
+    async checkNewLinksForRSS(links, scanId = this.scanId) {
+      const candidateMap = new Map();
+      this.findFeedsFromLinks(links).forEach(feed => {
+        if (!this.state.foundRSS.has(feed.url)) {
+          this.mergeFeedCandidate(candidateMap, feed);
+        }
+      });
+
+      const feeds = Array.from(candidateMap.values());
+      await this.runWithConcurrency(feeds, 5, async (feed) => {
+        if (scanId !== this.scanId) return;
+        await this.validateRSS(feed, scanId);
+      });
+    }
+
     // 验证RSS有效性
-    async validateRSS(feedInfo) {
+    async validateRSS(feedInfo, scanId = this.scanId) {
       const { url, title, reliable } = feedInfo;
 
-      if (this.state.foundRSS.has(url)) return;
+      if (scanId !== this.scanId || this.state.foundRSS.has(url)) return;
       this.state.foundRSS.add(url);
-      console.log("准备验证：" + url);
       try {
-        const result = await this.verifyFeedUrl(url);
+        const result = await this.verifyFeedUrl(url, scanId);
+        if (scanId !== this.scanId) return;
 
-        // console.log("验证结果：" + JSON.stringify(result));
         if (result.valid) {
-          // 处理RSSHub URL
-          let finalUrl = result.targetUrl;
-          if (finalUrl.match(/^https*:\/\/rsshub.app/i)) {
-            const rsshubDomain = this.state.settings.rsshubBase;
-            if (rsshubDomain && rsshubDomain !== "") {
-              finalUrl = finalUrl.replace(/^https*:\/\/rsshub.app/i, rsshubDomain);
-            }
+          const resolvedUrl = result.targetUrl || url;
+          const finalUrl = this.applyRsshubTransform(resolvedUrl);
 
-            const rsshubAccessKey = this.state.settings.rsshubAccessKey;
-            if (rsshubAccessKey && rsshubAccessKey !== "") {
-              const uri = new URL(finalUrl);
-              uri.searchParams.set('key', rsshubAccessKey);
-              finalUrl = uri.href;
-            }
-          }
-
-          // const feedTitle = await this.getFeedTitle(finalUrl);
           this.state.validRSS.set(finalUrl, {
-            title: title || document.title,
-            originalUrl: url
+            title: title || document.title || this.t.noTitle,
+            originalUrl: url,
+            resolvedUrl
           });
+          this.scheduleUIUpdate();
         } else if (reliable) {
           // 对于非猜测的源，即使无效也显示但置灰
-          this.state.invalidRSS.add({
-            url: url,
-            title: title || document.title
+          this.state.invalidRSS.set(url, {
+            url,
+            title: title || document.title || this.t.noTitle
           });
+          this.scheduleUIUpdate();
         }
       } catch (error) {
+        if (scanId !== this.scanId || (error && error.name === 'AbortError')) return;
         console.error('验证RSS失败:', error);
         // 对于非猜测的源，即使验证失败也显示但置灰
         if (reliable) {
-          this.state.invalidRSS.add({
-            url: url,
-            title: title || document.title
+          this.state.invalidRSS.set(url, {
+            url,
+            title: title || document.title || this.t.noTitle
           });
+          this.scheduleUIUpdate();
         }
       }
     }
 
     // RSS Url有效性校验
-    async verifyFeedUrl(url){
-      try {
-        const response = await fetch(url, {
-          method: 'HEAD',
-          timeout: 3000,
-          headers: {
-            'Referer': location.href,
-            'Accept-Encoding': 'deflate',
-            "Accept": "application/feed+json, application/json;q=0.9,application/rss+xml;q=0.8, application/atom+xml;q=0.7, application/xml;q=0.6, */*;q=0.1",
-            'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36'
-          }
-        });
-        const contentType = response.headers.get('content-type') || response.headers.get('Content-Type') || '';
-        const valid = (response.ok || response.status === 206) && this.isValidContentType(contentType);
-        if (valid) return {valid: valid, targetUrl: response.url};
-      } catch (e) {
-        // Range 不支持或报错 → 继续走 fallback
-      }
-      // 先尝试 Range 请求
-      try {
-        const response = await fetch(url, {
-          method: "GET",
-          timeout: 3000,
-          headers: {
-            "Range": "bytes=0-0",
-            'Referer': location.href,
-            'Accept-Encoding': 'deflate',
-            "Accept": "application/feed+json, application/json;q=0.9,application/rss+xml;q=0.8, application/atom+xml;q=0.7, application/xml;q=0.6, */*;q=0.1",
-            'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36'
-          }
-        });
-        const contentType = response.headers.get('content-type') || response.headers.get('Content-Type') || '';
-        const valid = (response.ok || response.status === 206) && this.isValidContentType(contentType);
-        if (valid) return {valid: valid, targetUrl: response.url};
-      } catch (e) {
-        // Range 不支持或报错 → 继续走 fallback
-      }
+    async verifyFeedUrl(url, scanId = this.scanId) {
+      const headers = {
+        'Referer': location.href,
+        'Accept-Encoding': 'deflate',
+        'Accept': 'application/feed+json, application/json;q=0.9,application/rss+xml;q=0.8, application/atom+xml;q=0.7, application/xml;q=0.6, */*;q=0.1',
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36'
+      };
 
-      // fallback: 普通 GET，但拿到响应头就中止
-      const controller = new AbortController();
-      let bodyConsumed = false;
-
-      try {
-        const fetchPromise = fetch(url, {
-          signal: controller.signal,
-          timeout: 5000,
-          headers: {
-            "Range": "bytes=0-0",
-            'Referer': location.href,
-            'Accept-Encoding': 'deflate',
-            "Accept": "application/feed+json, application/json;q=0.9,application/rss+xml;q=0.8, application/atom+xml;q=0.7, application/xml;q=0.6, */*;q=0.1",
-            'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36'
-          }
-        })
-          .then(async response => {
-            // 拿到响应头就直接 abort
-            if (!bodyConsumed) {
-              controller.abort();
-            }
-            const contentType = response.headers.get('content-type') || response.headers.get('Content-Type') || '';
-            return {valid: response.ok && this.isValidContentType(contentType), targetUrl: response.url};
-          })
-          .catch(() => {
-            return {valid: false, targetUrl: url}
+      const probe = async (method, timeoutMs, extraOptions = {}) => {
+        const controller = this.createRequestController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const response = await fetch(url, {
+            method,
+            timeout: timeoutMs,
+            headers,
+            signal: controller.signal,
+            ...extraOptions
           });
+          const contentType = response.headers.get('content-type') || '';
+          const valid = (response.ok || response.status === 206) && this.isValidContentType(contentType);
+          return { valid, targetUrl: response.url || url };
+        } finally {
+          clearTimeout(timer);
+          this.releaseRequestController(controller);
+        }
+      };
 
-        // 限时防止卡死（例如无响应）
-        const timeoutPromise = new Promise(resolve =>
-          setTimeout(() => {
-            controller.abort();
-            resolve({valid: false, targetUrl: url} );
-          }, 5000) // 最多等 5 秒
-        );
+      // 1. 优先尝试 HEAD 请求（最轻量）
+      try {
+        const headResult = await probe('HEAD', 3000);
+        if (headResult.valid) return headResult;
+      } catch (e) {
+        if (scanId !== this.scanId) return { valid: false, targetUrl: url };
+      }
 
-        return await Promise.race([fetchPromise, timeoutPromise]);
+      if (scanId !== this.scanId) return { valid: false, targetUrl: url };
+
+      // 2. fallback: GET 请求，仅读取响应头后立即中止（避免 Range 兼容性问题与大体积下载）
+      try {
+        return await probe('GET', 5000, { headersOnly: true });
       } catch (e) {
         return { valid: false, targetUrl: url };
       }
@@ -1487,7 +1619,9 @@ body,
 
     // 检查内容类型是否有效
     isValidContentType(contentType) {
-      return CONSTANTS.FEED_CONTENT_TYPES.some(type => contentType.includes(type));
+      if (!contentType) return false;
+      const normalized = contentType.toLowerCase();
+      return CONSTANTS.FEED_CONTENT_TYPES.some(type => normalized.includes(type));
     }
 
     // 检查内容是否为RSS
@@ -1526,15 +1660,48 @@ body,
     //   }
     // }
 
+    // 节流合并 UI 更新，避免并发校验时重复重建列表
+    scheduleUIUpdate() {
+      if (this.uiUpdateTimer) return;
+      this.uiUpdateTimer = setTimeout(() => {
+        this.uiUpdateTimer = null;
+        this.updateUI();
+      }, 50);
+    }
+
     // 更新UI
     updateUI() {
+      if (this.uiUpdateTimer) {
+        clearTimeout(this.uiUpdateTimer);
+        this.uiUpdateTimer = null;
+      }
+
       const totalRSS = this.state.validRSS.size + this.state.invalidRSS.size;
 
-      // 如果没有RSS源，隐藏计数按钮
+      // 如果没有RSS源，不挂载（或移除）UI，避免影响无RSS页面（设置弹窗打开时保留宿主）
       if (totalRSS === 0) {
-        this.counter.style.display = 'none';
+        if (this.shadowHost) {
+          this.counter.style.display = 'none';
+          this.container.style.display = 'none';
+          this.qrCode.style.display = 'none';
+          if (!this.isSettingsOpen) {
+            this.modalOverlay.style.display = 'none';
+            this.settingsModal.style.display = 'none';
+            if (this.shadowHost.isConnected) {
+              this.shadowHost.remove();
+            }
+          }
+        }
         return;
-      } else if (this.counter.style.display === 'none') {
+      }
+
+      if (!this.shadowHost) {
+        this.createUI();
+      } else if (!this.shadowHost.isConnected) {
+        document.body.appendChild(this.shadowHost);
+      }
+
+      if (this.counter.style.display === 'none' && this.container.style.display !== 'block') {
         this.counter.style.display = 'flex';
       }
 
@@ -1553,21 +1720,26 @@ body,
       const titleElement = this.container.querySelector('#rss-title');
 
       const totalSize = this.state.validRSS.size + this.state.invalidRSS.size;
-      titleElement.innerHTML = `${this.t.feed}<span id="rss-title-count">${totalSize}</span>`;
+      titleElement.textContent = '';
+      titleElement.append(document.createTextNode(this.t.feed));
+      const countBadge = document.createElement('span');
+      countBadge.id = 'rss-title-count';
+      countBadge.textContent = String(totalSize);
+      titleElement.appendChild(countBadge);
 
-      listContainer.innerHTML = '';
+      const fragment = document.createDocumentFragment();
 
       // 先添加有效的RSS
       this.state.validRSS.forEach((info, url) => {
-        const item = this.createRSSItem(url, info.title, info.originalUrl, false);
-        listContainer.appendChild(item);
+        fragment.appendChild(this.createRSSItem(url, info.title, info.originalUrl, false));
       });
 
       // 再添加无效的RSS
-      this.state.invalidRSS.forEach(rssInfo => {
-        const item = this.createRSSItem(rssInfo.url, rssInfo.title, rssInfo.url, true);
-        listContainer.appendChild(item);
+      this.state.invalidRSS.forEach((rssInfo, url) => {
+        fragment.appendChild(this.createRSSItem(url, rssInfo.title, url, true));
       });
+
+      listContainer.replaceChildren(fragment);
 
       // 调整容器高度
       this.adjustContainerHeight();
@@ -1585,7 +1757,7 @@ body,
       // 创建标题和链接
       const titleDiv = document.createElement('div');
       titleDiv.className = 'rss-item-title';
-      titleDiv.textContent = this.escapeHtml(title || document.title);
+      titleDiv.textContent = title || document.title || this.t.noTitle;
 
       const linkElement = document.createElement('a');
       linkElement.className = 'rss-item-url';
@@ -1602,13 +1774,13 @@ body,
       const actionsDiv = document.createElement('div');
       actionsDiv.className = 'rss-item-actions';
       actionsDiv.innerHTML = `
-                <button class="rss-btn copy-btn" data-url="${url}" title="${this.t.copy}">
+                <button class="rss-btn copy-btn" type="button">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                     </svg>
                 </button>
-                <button class="rss-btn subscribe-btn" data-url="${url}" title="${this.t.follow}">
+                <button class="rss-btn subscribe-btn" type="button">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
                     </svg>
@@ -1621,11 +1793,13 @@ body,
 
       // 绑定事件
       const copyBtn = actionsDiv.querySelector('.copy-btn');
+      copyBtn.title = this.t.copy;
       copyBtn.addEventListener('click', () => {
         this.copyToClipboard(url);
       });
 
       const subscribeBtn = actionsDiv.querySelector('.subscribe-btn');
+      subscribeBtn.title = this.t.follow;
       subscribeBtn.addEventListener('click', () => {
         this.subscribeToRSS(url);
       });
@@ -1648,11 +1822,20 @@ body,
       return item;
     }
 
-    // 复制到剪贴板
+    // 复制到剪贴板（优先使用 GM_setClipboard 以兼容非 HTTPS 页面）
     async copyToClipboard(text) {
       try {
-        await navigator.clipboard.writeText(text);
-        this.showToast(this.t.copied);
+        if (typeof GM_setClipboard === 'function') {
+          GM_setClipboard(text, 'text');
+          this.showToast(this.t.copied);
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          this.showToast(this.t.copied);
+          return;
+        }
+        throw new Error('Clipboard API unavailable');
       } catch (error) {
         console.error('复制失败:', error);
       }
@@ -1660,37 +1843,66 @@ body,
 
     // 订阅RSS
     subscribeToRSS(url) {
+      const encodedUrl = encodeURIComponent(url);
+      const service = this.state.settings.subscriptionService;
+      const inoreaderDomain = this.normalizeDomain(this.state.settings.inoreaderDomain, 'https://www.inoreader.com');
+      const tinytinyrssDomain = this.normalizeDomain(this.state.settings.tinytinyrssDomain);
+      const freshrssDomain = this.normalizeDomain(this.state.settings.freshrssDomain);
+      const minifluxDomain = this.normalizeDomain(this.state.settings.minifluxDomain);
+
+      if (
+        (service === 'tinytinyrss' && !tinytinyrssDomain) ||
+        (service === 'freshrss' && !freshrssDomain) ||
+        (service === 'miniflux' && !minifluxDomain)
+      ) {
+        this.showSettings();
+        return;
+      }
+
       const serviceUrls = {
-        feedly: `https://feedly.com/i/subscription/feed/${encodeURIComponent(url)}`,
-        inoreader: `${this.state.settings.inoreaderDomain}/?add_feed=${encodeURIComponent(url)}`,
-        tinytinyrss: `${this.state.settings.tinytinyrssDomain}/public.php?op=bookmarklets--subscribe&feed_url=${url}`,
-        freshrss: `${this.state.settings.freshrssDomain}/i/?c=feed&a=add&url_rss=${encodeURIComponent(url)}`,
-        miniflux: `${this.state.settings.minifluxDomain}/bookmarklet?uri=${encodeURIComponent(url)}`,
-        folo: `follow://add?url=${encodeURIComponent(url)}`,
-        newsblur: `http://www.newsblur.com/?url=${encodeURIComponent(url)}`,
-        theoldreader: `https://theoldreader.com/feeds/subscribe?url=${encodeURIComponent(url)}`
+        feedly: `https://feedly.com/i/subscription/feed/${encodedUrl}`,
+        inoreader: `${inoreaderDomain}/?add_feed=${encodedUrl}`,
+        tinytinyrss: `${tinytinyrssDomain}/public.php?op=bookmarklets--subscribe&feed_url=${encodedUrl}`,
+        freshrss: `${freshrssDomain}/i/?c=feed&a=add&url_rss=${encodedUrl}`,
+        miniflux: `${minifluxDomain}/bookmarklet?uri=${encodedUrl}`,
+        folo: `follow://add?url=${encodedUrl}`,
+        newsblur: `https://www.newsblur.com/?url=${encodedUrl}`,
+        theoldreader: `https://theoldreader.com/feeds/subscribe?url=${encodedUrl}`
       };
 
-      const subscribeUrl = serviceUrls[this.state.settings.subscriptionService];
+      const subscribeUrl = serviceUrls[service];
       if (subscribeUrl) {
-        window.open(subscribeUrl, '_blank');
+        if (subscribeUrl.startsWith('http://') || subscribeUrl.startsWith('https://')) {
+          window.open(subscribeUrl, '_blank', 'noopener,noreferrer');
+        } else {
+          window.open(subscribeUrl, '_blank');
+        }
       }
     }
 
-    // 生成二维码
-    async generateQRCode(text) {
+    // 生成二维码（带缓存）
+    generateQRCode(text) {
+      if (this.qrCache.has(text)) {
+        return this.qrCache.get(text);
+      }
       const qr = qrcode(0, 'L');
       qr.addData(text);
       qr.make();
-      return qr.createDataURL();
+      const dataURL = qr.createDataURL();
+      this.qrCache.set(text, dataURL);
+      return dataURL;
     }
 
     // 显示二维码
-    async showQRCode(e, url) {
+    showQRCode(e, url) {
+      this.activeQrUrl = url;
       try {
-        const dataURL = await this.generateQRCode(url);
-        this.qrCode.innerHTML = `<img src="${dataURL}">`;
-        //this.qrCode.innerHTML = qrCode;
+        const dataURL = this.generateQRCode(url);
+        if (this.activeQrUrl !== url) return;
+        const img = document.createElement('img');
+        img.src = dataURL;
+        img.alt = 'QR Code';
+        this.qrCode.replaceChildren(img);
         this.qrCode.style.display = 'block';
         this.updateQRCodePosition(e);
       } catch (error) {
@@ -1700,14 +1912,17 @@ body,
 
     // 隐藏二维码
     hideQRCode() {
-      this.qrCode.style.display = 'none';
+      this.activeQrUrl = null;
+      if (this.qrCode) {
+        this.qrCode.style.display = 'none';
+      }
     }
 
     // 更新二维码位置
     updateQRCodePosition(e) {
-      const qrWidth = 90; // 二维码宽度
-      const qrHeight = 90; // 二维码高度
-      const padding = 2; // 边距
+      const qrWidth = this.qrCode.offsetWidth || 90;
+      const qrHeight = this.qrCode.offsetHeight || 90;
+      const padding = 2;
 
       let x = e.clientX + 2;
       let y = e.clientY + 2;
@@ -1736,28 +1951,32 @@ body,
       this.qrCode.style.top = y + 'px';
     }
 
-    // 设置MutationObserver防止控件被删除
+    // 设置MutationObserver防止控件被删除并防抖检测动态链接
     setupMutationObserver() {
-      const observer = new MutationObserver(async (mutations) => {
-        const newLinks = [];
+      const observer = new MutationObserver((mutations) => {
         for (const mutation of mutations) {
+          if (this.shadowHost && (mutation.target === this.shadowHost || this.shadowHost.contains(mutation.target))) {
+            continue;
+          }
+
           mutation.addedNodes.forEach((node) => {
             if (node.nodeType === Node.ELEMENT_NODE) {
+              if (node === this.shadowHost || (this.shadowHost && this.shadowHost.contains(node))) {
+                return;
+              }
               if (node.tagName === 'A') {
-                newLinks.push(node);
-              } else if (node.querySelectorAll){
-                node.querySelectorAll('a').forEach(a => newLinks.push(a));
+                this.pendingLinks.add(node);
+              } else if (node.querySelectorAll) {
+                node.querySelectorAll('a').forEach(a => this.pendingLinks.add(a));
               }
             }
           });
 
           mutation.removedNodes.forEach((node) => {
             if (node.nodeType === Node.ELEMENT_NODE) {
-              if (node.tagName === 'rss-plus') {
-                // 检查控件是否被删除
-                if (!document.getElementById('rss-plus-shadow-host')) {
-                  document.body.appendChild(this.shadowHost);
-                }
+              const shouldKeepHost = this.state.validRSS.size + this.state.invalidRSS.size > 0 || this.isSettingsOpen;
+              if (node === this.shadowHost && this.shadowHost && shouldKeepHost && !this.shadowHost.isConnected) {
+                document.body.appendChild(this.shadowHost);
               }
             }
           });
@@ -1766,12 +1985,17 @@ body,
           if (mutation.type === 'attributes' &&
             mutation.target.tagName === 'A' &&
             mutation.attributeName === 'href') {
-            newLinks.push(mutation.target);
+            this.pendingLinks.add(mutation.target);
           }
         }
 
-        if (newLinks.length > 0) {
-          await this.checkNewLinksForRSS(newLinks);
+        if (this.pendingLinks.size > 0) {
+          clearTimeout(this.mutationTimer);
+          this.mutationTimer = setTimeout(() => {
+            const links = Array.from(this.pendingLinks);
+            this.pendingLinks.clear();
+            this.checkNewLinksForRSS(links, this.scanId);
+          }, 300);
         }
       });
 
@@ -1779,94 +2003,63 @@ body,
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["href"],
-        attributeOldValue: true
+        attributeFilter: ["href"]
       });
-
-      // 定时检查确保控件存在
-      // setInterval(() => {
-      //   if (!document.getElementById('rss-plus-shadow-host')) {
-      //     document.body.appendChild(this.shadowHost);
-      //   }
-      // }, 1000);
     }
 
     setupUrlObserver() {
-      const _historyWrap = function(type) {
-        const orig = history[type];
-        const e = new Event(type);
-        return function() {
-          const rv = orig.apply(this, arguments);
-          e.arguments = arguments;
-          window.dispatchEvent(e);
+      const targetWindow = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
+      const targetHistory = targetWindow.history;
+
+      const wrapHistory = (type) => {
+        const orig = targetHistory[type];
+        if (typeof orig !== 'function') return;
+        targetHistory[type] = function(...args) {
+          const rv = orig.apply(this, args);
+          window.dispatchEvent(new Event('rssplus:locationchange'));
           return rv;
         };
       };
-      history.pushState = _historyWrap('pushState');
-      history.replaceState = _historyWrap('replaceState');
 
-      window.addEventListener('pushState', () => {
-        window.dispatchEvent(new Event('locationchange'));
-      });
-      window.addEventListener('replaceState', () => {
-        window.dispatchEvent(new Event('locationchange'));
-      });
-      window.addEventListener('popstate', () => {
-        window.dispatchEvent(new Event('locationchange'));
-      });
-      window.addEventListener('hashchange', function() {
-        window.dispatchEvent(new Event('locationchange'));
-      }, false);
-      window.addEventListener('locationchange', ()=> {
-        this.state.foundRSS.clear();
-        this.state.validRSS.clear();
-        this.state.invalidRSS.clear();
-        this.detectRSS();
-      });
+      wrapHistory('pushState');
+      wrapHistory('replaceState');
+
+      const handleLocationChange = () => {
+        clearTimeout(this.urlChangeTimer);
+        this.urlChangeTimer = setTimeout(() => {
+          const currentUrl = location.href;
+          if (currentUrl === this.lastUrl) return;
+          this.lastUrl = currentUrl;
+
+          this.scanId += 1;
+          this.abortPendingRequests();
+          clearTimeout(this.mutationTimer);
+          this.pendingLinks.clear();
+
+          this.state.foundRSS.clear();
+          this.state.validRSS.clear();
+          this.state.invalidRSS.clear();
+          this.updateUI();
+          this.detectRSS(this.scanId);
+        }, 150);
+      };
+
+      window.addEventListener('rssplus:locationchange', handleLocationChange);
+      window.addEventListener('popstate', handleLocationChange);
+      window.addEventListener('hashchange', handleLocationChange, false);
     }
 
-    // 显示提示
+    // 显示提示（渲染在 Shadow DOM 内，避免污染宿主页面样式）
     showToast(message) {
+      if (!this.shadowRoot) return;
       const toast = document.createElement('div');
-      toast.style.cssText = `
-                position: fixed;
-                bottom: 100px;
-                left: 50%;
-                transform: translateX(-50%);
-                background: rgba(0, 0, 0, 0.8);
-                color: white;
-                padding: 12px 24px;
-                border-radius: 24px;
-                font-size: 14px;
-                z-index: ${this.state.maxZIndex + 4};
-                animation: fadeInOut 2s ease-in-out;
-            `;
+      toast.className = 'rss-toast';
       toast.textContent = message;
-
-      const style = document.createElement('style');
-      style.textContent = `
-                @keyframes fadeInOut {
-                    0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
-                    20% { opacity: 1; transform: translateX(-50%) translateY(0); }
-                    80% { opacity: 1; transform: translateX(-50%) translateY(0); }
-                    100% { opacity: 0; transform: translateX(-50%) translateY(10px); }
-                }
-            `;
-      document.head.appendChild(style);
-
-      document.body.appendChild(toast);
+      this.shadowRoot.appendChild(toast);
 
       setTimeout(() => {
         toast.remove();
-        style.remove();
       }, 2000);
-    }
-
-    // HTML转义
-    escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
     }
   }
 
@@ -1874,31 +2067,123 @@ body,
     return new Promise((resolve, reject) => {
       const url = typeof input === "string" ? input : input.url;
       const maxDepth = options.maxRedirects || 20;
+      const headersOnly = Boolean(options.headersOnly);
 
       let depth = 0;
       let aborted = false;
-      let xhr; // 保存当前 GM_xmlhttpRequest
+      let settled = false;
+      let xhr = null;
 
-      // 绑定 signal
+      const onSignalAbort = () => {
+        aborted = true;
+        if (xhr) {
+          try {
+            xhr.abort();
+          } catch {
+            // ignore
+          }
+        }
+        finish(reject, new DOMException("Aborted", "AbortError"));
+      };
+
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        if (options.signal) {
+          options.signal.removeEventListener("abort", onSignalAbort);
+        }
+        fn(value);
+      };
+
       if (options.signal) {
         if (options.signal.aborted) {
-          return reject(new DOMException("Aborted", "AbortError"));
+          return finish(reject, new DOMException("Aborted", "AbortError"));
         }
-        options.signal.addEventListener(
-          "abort",
-          () => {
-            aborted = true;
-            if (xhr) xhr.abort();
-            reject(new DOMException("Aborted", "AbortError"));
-          },
-          { once: true }
-        );
+        options.signal.addEventListener("abort", onSignalAbort, { once: true });
       }
 
-      const next = (current) => {
-        if (++depth > maxDepth) return reject(new Error("Too many redirects"));
+      const handleResponse = (r, current, req, markInternalAbort, fromHeadersOnly) => {
+        if (aborted || settled) return false;
 
-        xhr = GM_xmlhttpRequest({
+        const status = r.status;
+        if (!status || status < 200 || status > 599) {
+          if (fromHeadersOnly) return false;
+          finish(reject, new Error(`Invalid HTTP status: ${status}`));
+          return true;
+        }
+
+        const headersObj = parseHeaders(r.responseHeaders || "");
+        const isRedirect = status >= 300 && status < 400;
+        let locationUrl = null;
+        if (headersObj["location"]) {
+          try {
+            locationUrl = new URL(headersObj["location"], current).href;
+          } catch {
+            locationUrl = null;
+          }
+        }
+
+        if (isRedirect && locationUrl) {
+          if (fromHeadersOnly) {
+            markInternalAbort();
+            try {
+              req.abort();
+            } catch {
+              // ignore
+            }
+          }
+          const mode = options.redirect || "follow";
+          if (mode === "follow") {
+            next(locationUrl);
+            return true;
+          }
+          if (mode === "error") {
+            finish(reject, new TypeError("Redirect disallowed by redirect option"));
+            return true;
+          }
+          if (mode === "manual") {
+            finish(resolve, makeResponse(fromHeadersOnly ? null : r.response, {
+              status,
+              statusText: r.statusText,
+              headers: headersObj,
+            }, current));
+            return true;
+          }
+        }
+
+        if (fromHeadersOnly) {
+          markInternalAbort();
+          try {
+            req.abort();
+          } catch {
+            // ignore
+          }
+          finish(resolve, makeResponse(null, {
+            status,
+            statusText: r.statusText,
+            headers: headersObj,
+          }, current));
+          return true;
+        }
+
+        finish(resolve, makeResponse(r.response, {
+          status,
+          statusText: r.statusText,
+          headers: headersObj,
+        }, current));
+        return true;
+      };
+
+      const next = (current) => {
+        if (aborted || settled) return;
+        if (++depth > maxDepth) return finish(reject, new Error("Too many redirects"));
+
+        let reqInternalAbort = false;
+        const markInternalAbort = () => {
+          reqInternalAbort = true;
+        };
+
+        const req = GM_xmlhttpRequest({
           url: current,
           method: options.method || "GET",
           headers: options.headers || {},
@@ -1907,74 +2192,65 @@ body,
           responseType: "arraybuffer",
           timeout: options.timeout || 30000,
 
-          onload: (r) => {
-            if (aborted) return;
-
-            const headersObj = parseHeaders(r.responseHeaders || "");
-            const buffer = r.response; // ArrayBuffer
-            const status = r.status;
-            const isRedirect = status >= 300 && status < 400;
-            const location = headersObj["location"]
-              ? new URL(headersObj["location"], current).href
-              : null;
-
-            // redirect 处理
-            if (isRedirect && location) {
-              const mode = options.redirect || "follow";
-              if (mode === "follow") {
-                return next(location);
-              } else if (mode === "error") {
-                return reject(new TypeError("Redirect disallowed by redirect option"));
-              } else if (mode === "manual") {
-                return resolve(makeResponse(buffer, {
-                  status,
-                  statusText: r.statusText,
-                  headers: headersObj,
-                }, current));
-              }
+          onreadystatechange: (r) => {
+            if (!headersOnly || reqInternalAbort || aborted || settled) return;
+            if (r.readyState >= 2 && r.status >= 200 && r.responseHeaders) {
+              handleResponse(r, current, req, markInternalAbort, true);
             }
+          },
 
-            // 非 redirect 或无 Location → 正常返回
-            resolve(makeResponse(buffer, {
-              status,
-              statusText: r.statusText,
-              headers: headersObj,
-            }, current));
+          onload: (r) => {
+            if (reqInternalAbort || aborted || settled) return;
+            handleResponse(r, current, req, markInternalAbort, false);
           },
 
           onerror: (e) => {
-            if (!aborted) reject(e ?? new Error("Network error"));
+            if (!reqInternalAbort && !aborted) {
+              finish(reject, e ?? new Error("Network error"));
+            }
           },
 
           ontimeout: () => {
-            if (!aborted) reject(new DOMException("Timeout", "TimeoutError"));
+            if (!reqInternalAbort && !aborted) {
+              finish(reject, new DOMException("Timeout", "TimeoutError"));
+            }
           },
 
           onabort: () => {
-            if (!aborted) reject(new DOMException("Aborted", "AbortError"));
+            if (!reqInternalAbort && !aborted) {
+              finish(reject, new DOMException("Aborted", "AbortError"));
+            }
           },
         });
+        xhr = req;
       };
 
       next(url);
     });
 
-
     // 构造原生 Response
     function makeResponse(buffer, init, currentUrl) {
       const headers = new Headers(init.headers);
+      const nullBodyStatuses = new Set([101, 103, 204, 205, 304]);
 
-      // 用 ReadableStream 包装 buffer → 模拟 body stream
-      const body = new ReadableStream({
-        start(controller) {
-          controller.enqueue(new Uint8Array(buffer));
-          controller.close();
-        },
-      });
+      let body = null;
+      if (!nullBodyStatuses.has(init.status) && buffer != null) {
+        const bytes = buffer instanceof ArrayBuffer
+          ? new Uint8Array(buffer)
+          : new TextEncoder().encode(String(buffer));
+        if (bytes.byteLength > 0) {
+          body = new ReadableStream({
+            start(controller) {
+              controller.enqueue(bytes);
+              controller.close();
+            },
+          });
+        }
+      }
 
       const resp = new Response(body, {
         status: init.status,
-        statusText: init.statusText,
+        statusText: init.statusText || "",
         headers,
       });
 
@@ -1984,12 +2260,18 @@ body,
       return resp;
     }
 
-    // 解析响应头为对象
+    // 解析响应头为对象（键名统一小写，避免 Location 大小写不匹配）
     function parseHeaders(raw) {
       const h = {};
       raw.split(/\r?\n/).forEach((line) => {
-        const [k, ...v] = line.split(":");
-        if (k) h[k.trim()] = v.join(":").trim();
+        const idx = line.indexOf(":");
+        if (idx > 0) {
+          const key = line.slice(0, idx).trim().toLowerCase();
+          const val = line.slice(idx + 1).trim();
+          if (key) {
+            h[key] = h[key] ? `${h[key]}, ${val}` : val;
+          }
+        }
       });
       return h;
     }

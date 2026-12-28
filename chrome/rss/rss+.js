@@ -171,17 +171,11 @@
       "https://rssplus.mdict.workers.dev/"
     ],
 
-    // RSS模式 - 借鉴附件中的正则表达式
-    RSS_PATTERNS: [
-      // 子域名风格
-      /(?:https?:\/\/)?(?:feeds?|rss2?|atom2?)\.[a-z0-9-]+\.[a-z]{2,}(?::\d{2,5})?(?:\/[^\s?#]*)?(?:[\s?#][^\s]*)?/i,
-      // 路径/文件名风格（相对/绝对均可）
-      /(^|[\/.])(feeds?|rss2?|atom2?)(?=[\/?#]|\.(json|xml|rdf|jsp|aspx|php)|$)/i,
-      // 有些站点写的比较特殊，会用 index.xml, index.json 作为 rss 源
-      /(^|[\/.])index(?=\.(json|xml|rdf)([\/?#]|$)|[\/?#])/i,
-      // 查询参数风格
-      /[?&](feeds?|format)=(rss2?|atom2?|rdf)(?:&|$)/i
-    ],
+    FEED_HOST: /^(?:feeds?|rss2?|atom2?)\.[^.]+\..+/i,
+    FEED_PATH: /(?:\/index\.(?:json|xml|rdf)|[/.](?:feeds?|rss2?|atom2?)(?:\.(?:json|xml|rdf|jsp|aspx|php))?)\/?$/i,
+    FEED_QUERY: /[?&](?:feeds?|format)=(?:rss2?|atom2?|rdf)(?:&|$)/i,
+    PROBE_CACHE_TTL: 5 * 60 * 1000,
+    PROBE_CACHE_LIMIT: 256,
 
     GENERIC_FEED_TYPES: ['application/xml', 'text/xml', 'application/rdf+xml', 'application/json'],
     MAX_FEED_BYTES: 4 * 1024 * 1024
@@ -213,6 +207,7 @@
       };
 
       this.rulerCache = null;
+      this.probeCache = new Map();
       this.qrCache = new Map();
       this.activeQrUrl = null;
       this.scanId = 0;
@@ -1276,17 +1271,18 @@
       for (const link of links) {
         const href = link.href;
         if (!href) continue;
-        // 非url的舍去
-        if(!/^(?:(?:https?:)?\/\/)?(?:[^\/\s:@]+(?::[^\/\s:@]+)?@)?(?:\[[0-9a-f:]+\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d{2,5})?(?:\/[^\s?#]*)?(?:\?[^\s#]*)?(?:#\S*)?$/i.test(href)
-          && !/^\/[^\s#]*$/i.test(href)
-        ){
+        let url;
+        try {
+          url = new URL(href, document.baseURI);
+        } catch {
           continue;
         }
-
-        // 使用附件中的正则表达式
-        if (CONSTANTS.RSS_PATTERNS.some(pattern => pattern.test(href))) {
+        if (!/^https?:$/.test(url.protocol)) continue;
+        if (CONSTANTS.FEED_PATH.test(url.pathname) || CONSTANTS.FEED_QUERY.test(url.search) ||
+            CONSTANTS.FEED_HOST.test(url.hostname)) {
+          url.hash = '';
           rssLinks.push({
-            url: href,
+            url: url.href,
             title: (link.title || link.textContent || '').trim() || document.title || this.t.noTitle
           });
         }
@@ -1530,6 +1526,9 @@
 
     // RSS Url有效性校验
     async verifyFeedUrl(url, scanId = this.scanId) {
+      const cached = this.probeCache.get(url);
+      if (cached?.expires > Date.now()) return cached.result;
+      this.probeCache.delete(url);
       const headers = {
         'Accept-Encoding': 'deflate',
         'Accept': 'application/feed+json, application/json;q=0.9,application/rss+xml;q=0.8, application/atom+xml;q=0.7, application/xml;q=0.6, */*;q=0.1',
@@ -1553,7 +1552,17 @@
           if (hasContent && method === 'GET' && CONSTANTS.GENERIC_FEED_TYPES.includes(type)) {
             valid = this.isFeedDocument(await response.text(), type);
           }
-          return { valid, targetUrl: response.url || url };
+          const result = { valid, targetUrl: response.url || url };
+          const isHtml = hasContent && type === 'text/html';
+          if (scanId === this.scanId && (valid || isHtml)) {
+            if (this.probeCache.size >= CONSTANTS.PROBE_CACHE_LIMIT) {
+              this.probeCache.delete(this.probeCache.keys().next().value);
+            }
+            this.probeCache.set(url, { result, expires: Date.now() + CONSTANTS.PROBE_CACHE_TTL });
+          }
+          // HEAD 不受支持时即便错误页是 HTML，也要允许 GET 回退。
+          if (method === 'HEAD' && !valid && !isHtml) return null;
+          return result;
         } finally {
           clearTimeout(timer);
           this.releaseRequestController(controller);
@@ -1563,7 +1572,7 @@
       // 1. 优先尝试 HEAD 请求（最轻量）
       try {
         const headResult = await probe('HEAD', 3000);
-        if (headResult.valid) return headResult;
+        if (headResult) return headResult;
       } catch (e) {
         if (scanId !== this.scanId) return { valid: false, targetUrl: url };
       }

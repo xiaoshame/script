@@ -193,7 +193,6 @@
       this.state = {
         foundRSS: new Set(),
         validRSS: new Map(),
-        invalidRSS: new Map(),
         settings: {
           subscriptionService: 'feedly',
           enableQRCode: true,
@@ -418,13 +417,6 @@
 }
 .rss-item:hover {
   background: var(--item-hover);
-}
-.rss-item.invalid {
-  opacity: .6;
-}
-.rss-item.invalid .rss-item-title,
-.rss-item.invalid .rss-item-url {
-  text-decoration: line-through;
 }
 
 .rss-item-content {
@@ -1164,7 +1156,7 @@
         this.settingsModal.querySelector('#rsshub-access-key').value = '';
         this.settingsModal.style.display = 'none';
       }
-      if (this.state.validRSS.size + this.state.invalidRSS.size === 0 && this.shadowHost && this.shadowHost.isConnected) {
+      if (!this.state.validRSS.size && this.shadowHost?.isConnected) {
         this.shadowHost.remove();
       }
     }
@@ -1269,8 +1261,7 @@
         if (href && type && (type.match(/.+\/(rss|rdf|atom|feed\+json)/i) || type.match(/^text\/xml$/i))) {
           rssLinks.push({
             url: href,
-            title: title || document.title || this.t.noTitle,
-            reliable: true
+            title: title || document.title || this.t.noTitle
           });
         }
       }
@@ -1296,8 +1287,7 @@
         if (CONSTANTS.RSS_PATTERNS.some(pattern => pattern.test(href))) {
           rssLinks.push({
             url: href,
-            title: (link.title || link.textContent || '').trim() || document.title || this.t.noTitle,
-            reliable: true
+            title: (link.title || link.textContent || '').trim() || document.title || this.t.noTitle
           });
         }
       }
@@ -1326,8 +1316,7 @@
         CONSTANTS.FEED_SUFFIXES.forEach(suffix => {
           guessedRSS.push({
             url: origin + suffix,
-            title:  document.title || this.t.noTitle,
-            reliable: false
+            title: document.title || this.t.noTitle
           });
         });
       }
@@ -1336,8 +1325,7 @@
         CONSTANTS.FEED_SUFFIXES.forEach(suffix => {
           guessedRSS.push({
             url: origin + suffix,
-            title: document.title || this.t.noTitle,
-            reliable: false
+            title: document.title || this.t.noTitle
           });
         });
       }
@@ -1345,8 +1333,7 @@
       if (document.querySelectorAll("a.footer-copyright-halo, head > meta[name=generator][content*='Halo']").length > 0) { // Halo
         guessedRSS.push({
           url: `${origin}/rss.xml`,
-          title: document.title || this.t.noTitle,
-          reliable: false
+          title: document.title || this.t.noTitle
         });
       }
 
@@ -1388,8 +1375,7 @@
         if (element && element.link) {
           rssLinks.push({
             url: element.link,
-            title: element.title || document.title || this.t.noTitle,
-            reliable: true
+            title: element.title || document.title || this.t.noTitle
           });
         }
       });
@@ -1419,8 +1405,7 @@
               .filter(item => item && item.link)
               .map(item => ({
                 url: item.link,
-                title: item.title || document.title || this.t.noTitle,
-                reliable: true
+                title: item.title || document.title || this.t.noTitle
               }));
           }
         }
@@ -1461,7 +1446,6 @@
       const normalizedTitle = String(feed.title || '').trim() || document.title || this.t.noTitle;
       const existing = candidateMap.get(feed.url);
       if (existing) {
-        existing.reliable = existing.reliable || Boolean(feed.reliable);
         const existingIsGeneric = !existing.title || existing.title === document.title || existing.title === this.t.noTitle;
         const nextIsSpecific = normalizedTitle !== document.title && normalizedTitle !== this.t.noTitle;
         if (existingIsGeneric && nextIsSpecific) {
@@ -1470,8 +1454,7 @@
       } else {
         candidateMap.set(feed.url, {
           url: feed.url,
-          title: normalizedTitle,
-          reliable: Boolean(feed.reliable)
+          title: normalizedTitle
         });
       }
     }
@@ -1526,43 +1509,22 @@
 
     // 验证RSS有效性
     async validateRSS(feedInfo, scanId = this.scanId) {
-      const { url, title, reliable } = feedInfo;
-
+      const { url, title } = feedInfo;
       if (scanId !== this.scanId || this.state.foundRSS.has(url)) return;
       this.state.foundRSS.add(url);
       try {
         const result = await this.verifyFeedUrl(url, scanId);
-        if (scanId !== this.scanId) return;
+        if (scanId !== this.scanId || !result.valid) return;
 
-        if (result.valid) {
-          const resolvedUrl = result.targetUrl || url;
-          const finalUrl = this.applyRsshubTransform(resolvedUrl);
-
-          this.state.validRSS.set(finalUrl, {
-            title: title || document.title || this.t.noTitle,
-            originalUrl: url,
-            resolvedUrl
-          });
-          this.scheduleUIUpdate();
-        } else if (reliable) {
-          // 对于非猜测的源，即使无效也显示但置灰
-          this.state.invalidRSS.set(url, {
-            url,
-            title: title || document.title || this.t.noTitle
-          });
-          this.scheduleUIUpdate();
-        }
+        const resolvedUrl = result.targetUrl || url;
+        this.state.validRSS.set(this.applyRsshubTransform(resolvedUrl), {
+          title: title || document.title || this.t.noTitle,
+          resolvedUrl
+        });
+        this.scheduleUIUpdate();
       } catch (error) {
-        if (scanId !== this.scanId || (error && error.name === 'AbortError')) return;
+        if (scanId !== this.scanId || error?.name === 'AbortError') return;
         console.error('验证RSS失败:', error);
-        // 对于非猜测的源，即使验证失败也显示但置灰
-        if (reliable) {
-          this.state.invalidRSS.set(url, {
-            url,
-            title: title || document.title || this.t.noTitle
-          });
-          this.scheduleUIUpdate();
-        }
       }
     }
 
@@ -1649,7 +1611,7 @@
         this.uiUpdateTimer = null;
       }
 
-      const totalRSS = this.state.validRSS.size + this.state.invalidRSS.size;
+      const totalRSS = this.state.validRSS.size;
 
       // 如果没有RSS源，不挂载（或移除）UI，避免影响无RSS页面（设置弹窗打开时保留宿主）
       if (totalRSS === 0) {
@@ -1684,7 +1646,7 @@
 
     // 更新计数器
     updateCounter() {
-      this.counter.textContent = this.state.validRSS.size + this.state.invalidRSS.size;
+      this.counter.textContent = this.state.validRSS.size;
     }
 
     // 更新列表
@@ -1692,7 +1654,7 @@
       const listContainer = this.container.querySelector('#rss-list');
       const titleElement = this.container.querySelector('#rss-title');
 
-      const totalSize = this.state.validRSS.size + this.state.invalidRSS.size;
+      const totalSize = this.state.validRSS.size;
       titleElement.textContent = '';
       titleElement.append(document.createTextNode(this.t.feed));
       const countBadge = document.createElement('span');
@@ -1702,14 +1664,8 @@
 
       const fragment = document.createDocumentFragment();
 
-      // 先添加有效的RSS
       this.state.validRSS.forEach((info, url) => {
-        fragment.appendChild(this.createRSSItem(url, info.title, info.originalUrl, false));
-      });
-
-      // 再添加无效的RSS
-      this.state.invalidRSS.forEach((rssInfo, url) => {
-        fragment.appendChild(this.createRSSItem(url, rssInfo.title, url, true));
+        fragment.appendChild(this.createRSSItem(url, info.title));
       });
 
       this.hideQRCode();
@@ -1720,9 +1676,9 @@
     }
 
     // 创建RSS列表项
-    createRSSItem(url, title, originalUrl, isInvalid) {
+    createRSSItem(url, title) {
       const item = document.createElement('div');
-      item.className = 'rss-item' + (isInvalid ? ' invalid' : '');
+      item.className = 'rss-item';
 
       // 创建内容区域（用于显示二维码）
       const contentArea = document.createElement('div');
@@ -1950,7 +1906,7 @@
 
           mutation.removedNodes.forEach((node) => {
             if (node.nodeType === Node.ELEMENT_NODE) {
-              const shouldKeepHost = this.state.validRSS.size + this.state.invalidRSS.size > 0 || this.isSettingsOpen;
+              const shouldKeepHost = this.state.validRSS.size > 0 || this.isSettingsOpen;
               if (node === this.shadowHost && this.shadowHost && shouldKeepHost && !this.shadowHost.isConnected) {
                 document.body.appendChild(this.shadowHost);
               }
@@ -2019,7 +1975,6 @@
 
           this.state.foundRSS.clear();
           this.state.validRSS.clear();
-          this.state.invalidRSS.clear();
           this.updateUI();
           this.detectRSS(this.scanId);
         }, 150);

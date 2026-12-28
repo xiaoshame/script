@@ -1,13 +1,5 @@
 // ==UserScript==
-// @name         RSS+ : Show Site All RSS
-// @name:zh      RSS+ : 显示当前网站所有的 RSS
-// @name:zh-CN   RSS+ : 显示当前网站所有的 RSS
-// @name:zh-TW   RSS+ : 顯示當前網站所有的 RSS
-// @name:ja      RSS+ : 現在のサイトのRSSを表示
-// @name:ko      RSS+ : 현재 사이트의 RSS 표시
-// @name:pt-PT   RSS+ : Mostrar todos os RSS do site
-// @name:pt-BR   RSS+ : Mostrar todos os RSS do site
-// @name:fr      RSS+ : Afficher tous les flux RSS du site
+// @name         RSS
 // @description         View Available RSS Feeds (If Any)
 // @description:zh      显示当前网站的所有 RSS（如果有的话）
 // @description:zh-CN   显示当前网站的所有 RSS（如果有的话）
@@ -21,9 +13,8 @@
 // @version      1.2.1
 
 // @icon         data:image/png;base64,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
-// @author       Wizos
-// @namespace    https://blog.wizos.me
-// @supportURL   wizos@qq.com
+// @author       asong
+// @namespace    asong
 // @match        http://*/*
 // @match        https://*/*
 // @exclude      https://freshrss.xiaoqian714.pp.ua/*
@@ -44,9 +35,11 @@
 // @connect      *
 // @noframes
 // @run-at     document-idle
-// @downloadURL https://update.greasyfork.org/scripts/373252/RSS%2B%20%3A%20Show%20Site%20All%20RSS.user.js
-// @updateURL https://update.greasyfork.org/scripts/373252/RSS%2B%20%3A%20Show%20Site%20All%20RSS.meta.js
+// @downloadURL  none
+// @updateURL    none
 // ==/UserScript==
+
+// 2026.12.28  asong 基于 Wizos 的 RSS+ 1.2.1 修改，优化检测与界面，关闭自动更新。
 
 // 2025.10.09_1.2.1  增加适应浅色、深色主题，去掉整体阴影效果。
 // 2025.10.06_1.2.0  1.将iframe框架改为shadow DOM，防止主网页的CSS干扰本控件。2.计数按钮支持长按后拖动位置，释放后自动贴边。3.在RSS列表关闭按钮的左侧增加设置按钮，点击后弹出对话框。4.整体保持响应式设计。5.根据按钮位置调整展开方向，始终保证容器在可视区域内。
@@ -119,6 +112,7 @@
         requiredField: "此项为必填",
         invalidUrl: "请输入正确的 URL（带 http/https）",
         enableQRCode: "启用二维码",
+        remoteFallback: "本地规则出错时，允许将网站域名和路径发送给第三方查找订阅源",
         enabled: "已启用",
         disabled: "已禁用",
         setting: "设置",
@@ -145,6 +139,7 @@
         requiredField: "This field is required",
         invalidUrl: "Please enter a valid URL (with http/https)",
         enableQRCode: "Enable QR code",
+        remoteFallback: "If local rules fail, send the site origin and path to a third-party feed finder",
         enabled: "Enabled",
         disabled: "Disabled",
         setting: "Setting",
@@ -157,11 +152,7 @@
     FEED_CONTENT_TYPES: [
       'application/rss+xml',
       'application/atom+xml',
-      'application/rdf+xml',
-      'application/xml',
-      'application/feed+json',
-      'application/json',
-      'text/xml'
+      'application/feed+json'
     ],
 
     // RSS后缀
@@ -192,14 +183,8 @@
       /[?&](feeds?|format)=(rss2?|atom2?|rdf)(?:&|$)/i
     ],
 
-    // RSS内容模式
-    RSS_CONTENT_PATTERNS: [
-      /<rss\s+version=/i,
-      /<feed\s+xmlns=/i,
-      /<rss\s+xmlns=/i,
-      /{"version":\s*"https:\/\/jsonfeed\.org\/version\/1/i,
-      /<channel>/i
-    ]
+    GENERIC_FEED_TYPES: ['application/xml', 'text/xml', 'application/rdf+xml', 'application/json'],
+    MAX_FEED_BYTES: 4 * 1024 * 1024
   };
 
   // RSS检测器主类
@@ -212,6 +197,7 @@
         settings: {
           subscriptionService: 'feedly',
           enableQRCode: true,
+          remoteFallback: false,
           rsshubBase: 'https://rsshub.app',
           rsshubAccessKey: '',
           inoreaderDomain: 'https://www.inoreader.com',
@@ -231,6 +217,8 @@
       this.qrCache = new Map();
       this.activeQrUrl = null;
       this.scanId = 0;
+      this.validationQueue = new Map();
+      this.validationWorkers = new Set();
       this.activeControllers = new Set();
       this.lastUrl = location.href;
       this.uiUpdateTimer = null;
@@ -266,7 +254,7 @@
       this.shadowHost = document.createElement('rss-plus');
       this.shadowHost.id = 'rss-plus-shadow-host';
       document.body.appendChild(this.shadowHost);
-      this.shadowRoot = this.shadowHost.attachShadow({ mode: 'open' });  // 兼容性更好
+      this.shadowRoot = this.shadowHost.attachShadow({ mode: 'closed' });
 
       // 添加样式（优先使用 adoptedStyleSheets 以兼容严格 CSP 页面）
       const cssText = `
@@ -295,15 +283,15 @@
   --item-hover:       light-dark(rgba(249,250,251,.8), rgba(55,65,81,.8));
   --input-bg:         light-dark(#ffffff, #1f2937);
   --input-border:     light-dark(#d1d5db, #4b5563);
-  --input-focus-ring: light-dark(0 0 0 3px rgba(79,70,229,.1), 0 0 0 3px rgba(165,180,252,.3));
+  --input-focus-ring: 0 0 0 3px light-dark(rgba(79,70,229,.1), rgba(165,180,252,.3));
   --modal-bg:         light-dark(#ffffff, #1f2937);
   --overlay-bg:       light-dark(rgba(0,0,0,.6), rgba(0,0,0,.75));
   --btn-secondary-bg: light-dark(#f3f4f6, #374151);
   --btn-secondary-hover: light-dark(#e5e7eb, #4b5563);
   --scroll-thumb:     light-dark(rgba(156,163,175,.3), rgba(75,85,99,.5));
   --scroll-thumb-hover: light-dark(rgba(156,163,175,.5), rgba(75,85,99,.7));
-  --shadow:           light-dark(0 4px 12px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.4));
-  --shadow-hover:     light-dark(0 6px 16px rgba(0,0,0,.18), 0 6px 16px rgba(0,0,0,.55));
+  --shadow:           0 4px 12px light-dark(rgba(0,0,0,.12), rgba(0,0,0,.4));
+  --shadow-hover:     0 6px 16px light-dark(rgba(0,0,0,.18), rgba(0,0,0,.55));
 }
 /* ---------- 通用文字色 ---------- */
 #rss-counter,
@@ -493,7 +481,9 @@
   box-shadow: 0 15px 35px rgba(0,0,0,.2);
   z-index: ${this.state.maxZIndex + 3};
   display: none;
-  width: 420px;
+  width: min(420px, 95vw);
+  max-height: 95vh;
+  overflow-y: auto;
   border: 1px solid var(--border);
 }
 #settings-modal h3 {
@@ -776,13 +766,20 @@
 
                 <div class="setting-group">
                     <label class="setting-label">${this.t.settingRSShubAccessKey}</label>
-                    <input type="text" class="setting-input" id="rsshub-access-key" placeholder="">
+                    <input type="password" class="setting-input" id="rsshub-access-key" autocomplete="off">
                 </div>
 
                 <div class="setting-group">
                     <div class="checkbox-wrapper">
                         <input type="checkbox" id="enable-qrcode">
                         <label for="enable-qrcode">${this.t.enableQRCode}</label>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <div class="checkbox-wrapper">
+                        <input type="checkbox" id="remote-fallback">
+                        <label for="remote-fallback">${this.t.remoteFallback}</label>
                     </div>
                 </div>
 
@@ -1079,10 +1076,11 @@
 
     applyRsshubTransform(rawUrl) {
       let finalUrl = rawUrl;
-      if (/^https?:\/\/rsshub\.app/i.test(finalUrl)) {
+      const rsshubOrigin = /^https?:\/\/rsshub\.app(?=[/?#]|$)/i;
+      if (rsshubOrigin.test(finalUrl)) {
         const rsshubDomain = this.normalizeDomain(this.state.settings.rsshubBase);
         if (rsshubDomain) {
-          finalUrl = finalUrl.replace(/^https?:\/\/rsshub\.app/i, rsshubDomain);
+          finalUrl = finalUrl.replace(rsshubOrigin, () => rsshubDomain);
         }
 
         const rsshubAccessKey = (this.state.settings.rsshubAccessKey || '').trim();
@@ -1109,6 +1107,7 @@
       this.state.settings.freshrssDomain = this.normalizeDomain(GM_getValue('freshrss_domain', ''));
       this.state.settings.minifluxDomain = this.normalizeDomain(GM_getValue('miniflux_domain', ''));
       this.state.settings.enableQRCode = GM_getValue('enable_qr_code', true);
+      this.state.settings.remoteFallback = GM_getValue('remote_fallback', false) === true;
     }
 
     // 保存设置
@@ -1121,6 +1120,7 @@
       GM_setValue('freshrss_domain', this.state.settings.freshrssDomain);
       GM_setValue('miniflux_domain', this.state.settings.minifluxDomain);
       GM_setValue('enable_qr_code', this.state.settings.enableQRCode);
+      GM_setValue('remote_fallback', this.state.settings.remoteFallback);
     }
 
     // 显示设置
@@ -1140,6 +1140,7 @@
       this.settingsModal.querySelector('#freshrss-domain').value = this.state.settings.freshrssDomain;
       this.settingsModal.querySelector('#miniflux-domain').value = this.state.settings.minifluxDomain;
       this.settingsModal.querySelector('#enable-qrcode').checked = this.state.settings.enableQRCode;
+      this.settingsModal.querySelector('#remote-fallback').checked = this.state.settings.remoteFallback;
 
       // 清除上次残留的错误样式
       this.settingsModal.querySelectorAll('.setting-input.error').forEach(el => el.classList.remove('error'));
@@ -1159,7 +1160,10 @@
     hideSettings() {
       this.isSettingsOpen = false;
       if (this.modalOverlay) this.modalOverlay.style.display = 'none';
-      if (this.settingsModal) this.settingsModal.style.display = 'none';
+      if (this.settingsModal) {
+        this.settingsModal.querySelector('#rsshub-access-key').value = '';
+        this.settingsModal.style.display = 'none';
+      }
       if (this.state.validRSS.size + this.state.invalidRSS.size === 0 && this.shadowHost && this.shadowHost.isConnected) {
         this.shadowHost.remove();
       }
@@ -1179,6 +1183,7 @@
       this.state.settings.freshrssDomain = this.normalizeDomain(this.settingsModal.querySelector('#freshrss-domain').value);
       this.state.settings.minifluxDomain = this.normalizeDomain(this.settingsModal.querySelector('#miniflux-domain').value);
       this.state.settings.enableQRCode = this.settingsModal.querySelector('#enable-qrcode').checked;
+      this.state.settings.remoteFallback = this.settingsModal.querySelector('#remote-fallback').checked;
 
       this.saveSettings();
       this.hideSettings();
@@ -1195,9 +1200,8 @@
       }
 
       if (rsshubChanged || prevEnableQRCode !== this.state.settings.enableQRCode) {
-        if (!this.state.settings.enableQRCode) {
-          this.hideQRCode();
-        }
+        this.qrCache.clear();
+        this.hideQRCode();
         this.updateUI();
       }
     }
@@ -1349,25 +1353,18 @@
       return guessedRSS;
     }
 
-    // 5. 请求远程的RSS规则本地执行
     async findFeedsFromCloud(scanId = this.scanId) {
       const url = location.href;
-      const res = document.documentElement.outerHTML;
-
       try {
-        try {
-          return this.findFeedsByEval(url, res);
-        } catch (e) {
-          console.error("无法通过 Eval 执行：", e);
-          return await this.findFeedsFromAPI(url, scanId);
-        }
-      } catch (e) {
-        console.error("无法通过远程规则执行：", e);
+        return this.findFeedsByEval(url);
+      } catch {
+        if (!this.state.settings.remoteFallback || scanId !== this.scanId) return [];
+        const page = new URL(url);
+        return this.findFeedsFromAPI(page.origin + page.pathname, scanId);
       }
-      return [];
     }
 
-    findFeedsByEval(url, res) {
+    findFeedsByEval(url) {
       const rssLinks = [];
       if (!this.rulerCache) {
         const jsStr = GM_getResourceText('RulerJs');
@@ -1377,7 +1374,13 @@
         this.rulerCache = Function(`"use strict";return (${jsStr})`).call(window);
       }
 
-      const list = this.rulerCache.find(url, res);
+      // Ruler 只在部分规则中调用 res.match，同一次扫描按需序列化一次。
+      let html;
+      const page = {
+        toString: () => html ??= document.documentElement.outerHTML,
+        match(pattern) { return this.toString().match(pattern); }
+      };
+      const list = this.rulerCache.find(url, page);
       if (!list) {
         return rssLinks;
       }
@@ -1402,6 +1405,7 @@
       try {
         const response = await fetch(`${proxy}api/find?url=${encodeURIComponent(url)}`, {
           method: 'GET',
+          anonymous: true,
           timeout: 5000,
           signal: controller.signal
         });
@@ -1453,8 +1457,8 @@
     }
 
     mergeFeedCandidate(candidateMap, feed) {
-      if (!feed || !feed.url) return;
-      const normalizedTitle = (feed.title || '').trim() || document.title || this.t.noTitle;
+      if (typeof feed?.url !== 'string' || !this.isValidUrl(feed.url)) return;
+      const normalizedTitle = String(feed.title || '').trim() || document.title || this.t.noTitle;
       const existing = candidateMap.get(feed.url);
       if (existing) {
         existing.reliable = existing.reliable || Boolean(feed.reliable);
@@ -1472,16 +1476,25 @@
       }
     }
 
-    async runWithConcurrency(items, limit, worker) {
-      if (!items.length) return;
-      let index = 0;
-      const workerCount = Math.min(limit, items.length);
-      const workers = Array.from({ length: workerCount }, async () => {
-        while (index < items.length) {
-          const current = items[index++];
-          await worker(current);
+    // 初始扫描与动态链接共享同一组校验任务。
+    async validateCandidates(feeds, scanId) {
+      if (scanId !== this.scanId) return;
+      const queue = this.validationQueue;
+      const workers = this.validationWorkers;
+      for (const feed of feeds) {
+        if (!this.state.foundRSS.has(feed.url)) this.mergeFeedCandidate(queue, feed);
+      }
+      const drain = async () => {
+        while (scanId === this.scanId && queue.size) {
+          const feed = queue.values().next().value;
+          queue.delete(feed.url);
+          await this.validateRSS(feed, scanId);
         }
-      });
+      };
+      while (workers.size < 5 && queue.size) {
+        const worker = drain().finally(() => workers.delete(worker));
+        workers.add(worker);
+      }
       await Promise.all(workers);
     }
 
@@ -1504,28 +1517,11 @@
       // 4. 根据页面特征猜测可能的RSS源
       this.findFeedsFromGuess().forEach(feed => this.mergeFeedCandidate(candidateMap, feed));
 
-      // 限制并发验证RSS，避免瞬时高并发请求
-      const feeds = Array.from(candidateMap.values());
-      await this.runWithConcurrency(feeds, 5, async (feed) => {
-        if (scanId !== this.scanId) return;
-        await this.validateRSS(feed, scanId);
-      });
+      await this.validateCandidates(candidateMap.values(), scanId);
     }
 
-    // 检查新增链接是否为RSS源
-    async checkNewLinksForRSS(links, scanId = this.scanId) {
-      const candidateMap = new Map();
-      this.findFeedsFromLinks(links).forEach(feed => {
-        if (!this.state.foundRSS.has(feed.url)) {
-          this.mergeFeedCandidate(candidateMap, feed);
-        }
-      });
-
-      const feeds = Array.from(candidateMap.values());
-      await this.runWithConcurrency(feeds, 5, async (feed) => {
-        if (scanId !== this.scanId) return;
-        await this.validateRSS(feed, scanId);
-      });
+    checkNewLinksForRSS(links, scanId = this.scanId) {
+      return this.validateCandidates(this.findFeedsFromLinks(links), scanId);
     }
 
     // 验证RSS有效性
@@ -1573,7 +1569,6 @@
     // RSS Url有效性校验
     async verifyFeedUrl(url, scanId = this.scanId) {
       const headers = {
-        'Referer': location.href,
         'Accept-Encoding': 'deflate',
         'Accept': 'application/feed+json, application/json;q=0.9,application/rss+xml;q=0.8, application/atom+xml;q=0.7, application/xml;q=0.6, */*;q=0.1',
         'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36'
@@ -1590,8 +1585,12 @@
             signal: controller.signal,
             ...extraOptions
           });
-          const contentType = response.headers.get('content-type') || '';
-          const valid = (response.ok || response.status === 206) && this.isValidContentType(contentType);
+          const type = mediaType(response.headers.get('content-type'));
+          const hasContent = response.ok && ![204, 205].includes(response.status);
+          let valid = hasContent && CONSTANTS.FEED_CONTENT_TYPES.includes(type);
+          if (hasContent && method === 'GET' && CONSTANTS.GENERIC_FEED_TYPES.includes(type)) {
+            valid = this.isFeedDocument(await response.text(), type);
+          }
           return { valid, targetUrl: response.url || url };
         } finally {
           clearTimeout(timer);
@@ -1609,56 +1608,30 @@
 
       if (scanId !== this.scanId) return { valid: false, targetUrl: url };
 
-      // 2. fallback: GET 请求，仅读取响应头后立即中止（避免 Range 兼容性问题与大体积下载）
+      // 只有通用 XML/JSON 类型需要进一步检查正文。
       try {
-        return await probe('GET', 5000, { headersOnly: true });
+        return await probe('GET', 5000, { feedProbe: true });
       } catch (e) {
         return { valid: false, targetUrl: url };
       }
     }
 
-    // 检查内容类型是否有效
-    isValidContentType(contentType) {
-      if (!contentType) return false;
-      const normalized = contentType.toLowerCase();
-      return CONSTANTS.FEED_CONTENT_TYPES.some(type => normalized.includes(type));
+    isFeedDocument(text, type) {
+      if (type === 'application/json') {
+        try {
+          const feed = JSON.parse(text);
+          return /^https:\/\/jsonfeed\.org\/version\/1(?:\.1)?$/.test(feed?.version) && Array.isArray(feed.items);
+        } catch {
+          return false;
+        }
+      }
+      const root = new DOMParser().parseFromString(text, 'application/xml').documentElement;
+      if (!root || root.getElementsByTagName('parsererror').length) return false;
+      if (root.localName === 'feed') return root.namespaceURI === 'http://www.w3.org/2005/Atom';
+      if (root.localName === 'rss') return !!root.querySelector(':scope > channel');
+      return root.localName === 'RDF' && root.namespaceURI === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#' &&
+        root.getElementsByTagNameNS('http://purl.org/rss/1.0/', 'channel').length > 0;
     }
-
-    // 检查内容是否为RSS
-    // isRSSContent(content) {
-    //   return CONSTANTS.RSS_CONTENT_PATTERNS.some(pattern => pattern.test(content));
-    // }
-    //
-    // // 获取Feed标题
-    // async getFeedTitle(responseText, defaultValue = null) {
-    //   try {
-    //     // RSS 2.0
-    //     const rssTitleMatch = responseText.match(/<title>([^<]+)<\/title>/i);
-    //     if (rssTitleMatch) {
-    //       return rssTitleMatch[1].trim();
-    //     }
-    //
-    //     // Atom
-    //     const atomTitleMatch = responseText.match(/<title[^>]*>([^<]+)<\/title>/i);
-    //     if (atomTitleMatch) {
-    //       return atomTitleMatch[1].trim();
-    //     }
-    //
-    //     // JSON Feed
-    //     try {
-    //       const json = JSON.parse(responseText);
-    //       if (json.title) {
-    //         return json.title;
-    //       }
-    //     } catch (e) {
-    //       // 不是JSON
-    //     }
-    //
-    //     return defaultValue || document.title || this.t.noTitle;
-    //   } catch (error) {
-    //     return defaultValue || document.title || this.t.noTitle;
-    //   }
-    // }
 
     // 节流合并 UI 更新，避免并发校验时重复重建列表
     scheduleUIUpdate() {
@@ -1739,6 +1712,7 @@
         fragment.appendChild(this.createRSSItem(url, rssInfo.title, url, true));
       });
 
+      this.hideQRCode();
       listContainer.replaceChildren(fragment);
 
       // 调整容器高度
@@ -1764,7 +1738,9 @@
       linkElement.href = url;
       linkElement.target = '_blank';
       linkElement.rel = 'noopener noreferrer';
-      linkElement.textContent = url;
+      const displayUrl = new URL(url);
+      if (displayUrl.searchParams.has('key')) displayUrl.searchParams.set('key', '***');
+      linkElement.textContent = displayUrl.href;
 
       // 将标题和链接添加到内容区域
       contentArea.appendChild(titleDiv);
@@ -1989,10 +1965,10 @@
           }
         }
 
-        if (this.pendingLinks.size > 0) {
-          clearTimeout(this.mutationTimer);
+        if (this.pendingLinks.size && !this.mutationTimer) {
           this.mutationTimer = setTimeout(() => {
-            const links = Array.from(this.pendingLinks);
+            this.mutationTimer = null;
+            const links = Array.from(this.pendingLinks).filter(link => link.isConnected);
             this.pendingLinks.clear();
             this.checkNewLinksForRSS(links, this.scanId);
           }, 300);
@@ -2033,7 +2009,12 @@
 
           this.scanId += 1;
           this.abortPendingRequests();
+          this.validationQueue.clear();
+          this.validationWorkers.clear();
+          this.qrCache.clear();
+          this.hideQRCode();
           clearTimeout(this.mutationTimer);
+          this.mutationTimer = null;
           this.pendingLinks.clear();
 
           this.state.foundRSS.clear();
@@ -2063,222 +2044,100 @@
     }
   }
 
-  function fetch(input, options = {}) {
-    return new Promise((resolve, reject) => {
-      const url = typeof input === "string" ? input : input.url;
-      const maxDepth = options.maxRedirects || 20;
-      const headersOnly = Boolean(options.headersOnly);
+  function mediaType(value) {
+    return (value || '').split(';', 1)[0].trim().toLowerCase();
+  }
 
-      let depth = 0;
-      let aborted = false;
-      let settled = false;
-      let xhr = null;
-
-      const onSignalAbort = () => {
-        aborted = true;
-        if (xhr) {
-          try {
-            xhr.abort();
-          } catch {
-            // ignore
-          }
-        }
-        finish(reject, new DOMException("Aborted", "AbortError"));
-      };
-
-      const finish = (fn, value) => {
-        if (settled) return;
-        settled = true;
-        if (options.signal) {
-          options.signal.removeEventListener("abort", onSignalAbort);
-        }
-        fn(value);
-      };
-
-      if (options.signal) {
-        if (options.signal.aborted) {
-          return finish(reject, new DOMException("Aborted", "AbortError"));
-        }
-        options.signal.addEventListener("abort", onSignalAbort, { once: true });
-      }
-
-      const handleResponse = (r, current, req, markInternalAbort, fromHeadersOnly) => {
-        if (aborted || settled) return false;
-
-        const status = r.status;
-        if (!status || status < 200 || status > 599) {
-          if (fromHeadersOnly) return false;
-          finish(reject, new Error(`Invalid HTTP status: ${status}`));
-          return true;
-        }
-
-        const headersObj = parseHeaders(r.responseHeaders || "");
-        const isRedirect = status >= 300 && status < 400;
-        let locationUrl = null;
-        if (headersObj["location"]) {
-          try {
-            locationUrl = new URL(headersObj["location"], current).href;
-          } catch {
-            locationUrl = null;
-          }
-        }
-
-        if (isRedirect && locationUrl) {
-          if (fromHeadersOnly) {
-            markInternalAbort();
-            try {
-              req.abort();
-            } catch {
-              // ignore
-            }
-          }
-          const mode = options.redirect || "follow";
-          if (mode === "follow") {
-            next(locationUrl);
-            return true;
-          }
-          if (mode === "error") {
-            finish(reject, new TypeError("Redirect disallowed by redirect option"));
-            return true;
-          }
-          if (mode === "manual") {
-            finish(resolve, makeResponse(fromHeadersOnly ? null : r.response, {
-              status,
-              statusText: r.statusText,
-              headers: headersObj,
-            }, current));
-            return true;
-          }
-        }
-
-        if (fromHeadersOnly) {
-          markInternalAbort();
-          try {
-            req.abort();
-          } catch {
-            // ignore
-          }
-          finish(resolve, makeResponse(null, {
-            status,
-            statusText: r.statusText,
-            headers: headersObj,
-          }, current));
-          return true;
-        }
-
-        finish(resolve, makeResponse(r.response, {
-          status,
-          statusText: r.statusText,
-          headers: headersObj,
-        }, current));
-        return true;
-      };
-
-      const next = (current) => {
-        if (aborted || settled) return;
-        if (++depth > maxDepth) return finish(reject, new Error("Too many redirects"));
-
-        let reqInternalAbort = false;
-        const markInternalAbort = () => {
-          reqInternalAbort = true;
+  async function requestOnce(url, options) {
+    const { signal } = options;
+    let xhr;
+    let abort;
+    try {
+      return await new Promise((resolve, reject) => {
+        const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+        abort = () => {
+          onAbort();
+          xhr?.abort();
         };
-
-        const req = GM_xmlhttpRequest({
-          url: current,
-          method: options.method || "GET",
-          headers: options.headers || {},
+        if (signal?.aborted) return onAbort();
+        signal?.addEventListener('abort', abort, { once: true });
+        xhr = GM_xmlhttpRequest({
+          url,
+          method: options.method || 'GET',
+          headers: { ...options.headers, Referer: '' },
+          anonymous: options.anonymous ?? new URL(url).origin !== location.origin,
           data: options.body,
-          redirect: "manual",
-          responseType: "arraybuffer",
+          redirect: 'manual',
+          responseType: 'arraybuffer',
           timeout: options.timeout || 30000,
-
-          onreadystatechange: (r) => {
-            if (!headersOnly || reqInternalAbort || aborted || settled) return;
-            if (r.readyState >= 2 && r.status >= 200 && r.responseHeaders) {
-              handleResponse(r, current, req, markInternalAbort, true);
+          onprogress(r) {
+            if (options.feedProbe && xhr && r.loaded > CONSTANTS.MAX_FEED_BYTES) {
+              reject(new RangeError('Feed exceeds size limit'));
+              xhr.abort();
             }
           },
-
-          onload: (r) => {
-            if (reqInternalAbort || aborted || settled) return;
-            handleResponse(r, current, req, markInternalAbort, false);
+          onreadystatechange(r) {
+            if (!options.feedProbe || !xhr || r.readyState < 2 || r.status < 200 || !r.responseHeaders) return;
+            const headers = parseHeaders(r.responseHeaders);
+            if (r.status < 300 && CONSTANTS.GENERIC_FEED_TYPES.includes(mediaType(headers['content-type'])) &&
+                !(Number(headers['content-length']) > CONSTANTS.MAX_FEED_BYTES)) return;
+            // 先保存响应头再中止，避免同步 onabort 覆盖结果。
+            resolve({ status: r.status, responseHeaders: r.responseHeaders, finalUrl: r.finalUrl });
+            const current = xhr;
+            xhr = null;
+            current.abort();
           },
-
-          onerror: (e) => {
-            if (!reqInternalAbort && !aborted) {
-              finish(reject, e ?? new Error("Network error"));
-            }
-          },
-
-          ontimeout: () => {
-            if (!reqInternalAbort && !aborted) {
-              finish(reject, new DOMException("Timeout", "TimeoutError"));
-            }
-          },
-
-          onabort: () => {
-            if (!reqInternalAbort && !aborted) {
-              finish(reject, new DOMException("Aborted", "AbortError"));
-            }
-          },
+          onload: resolve,
+          onerror: err => reject(err ?? new Error('Network error')),
+          ontimeout: () => reject(new DOMException('Timeout', 'TimeoutError')),
+          onabort: onAbort
         });
-        xhr = req;
-      };
+      });
+    } finally {
+      signal?.removeEventListener('abort', abort);
+    }
+  }
 
-      next(url);
-    });
-
-    // 构造原生 Response
-    function makeResponse(buffer, init, currentUrl) {
-      const headers = new Headers(init.headers);
-      const nullBodyStatuses = new Set([101, 103, 204, 205, 304]);
-
-      let body = null;
-      if (!nullBodyStatuses.has(init.status) && buffer != null) {
-        const bytes = buffer instanceof ArrayBuffer
-          ? new Uint8Array(buffer)
-          : new TextEncoder().encode(String(buffer));
-        if (bytes.byteLength > 0) {
-          body = new ReadableStream({
-            start(controller) {
-              controller.enqueue(bytes);
-              controller.close();
-            },
-          });
-        }
+  async function fetch(input, options = {}) {
+    let url = typeof input === 'string' ? input : input.url;
+    for (let depth = 0; ; depth++) {
+      if (!/^https?:\/\//i.test(url)) throw new TypeError('Invalid HTTP URL');
+      const result = await requestOnce(url, options);
+      const { status, statusText, responseHeaders, finalUrl } = result;
+      const headers = parseHeaders(responseHeaders || '');
+      if ([301, 302, 303, 307, 308].includes(status) && headers.location && options.redirect !== 'manual') {
+        if (options.redirect === 'error') throw new TypeError('Redirect disallowed');
+        if (depth >= (options.maxRedirects ?? 20)) throw new Error('Too many redirects');
+        url = new URL(headers.location, url).href;
+        continue;
       }
-
-      const resp = new Response(body, {
-        status: init.status,
-        statusText: init.statusText || "",
-        headers,
-      });
-
-      // 覆盖 url 字段
-      Object.defineProperty(resp, "url", { value: currentUrl });
-
-      return resp;
+      const skipBody = options.feedProbe && !CONSTANTS.GENERIC_FEED_TYPES.includes(mediaType(headers['content-type']));
+      const body = skipBody || options.method === 'HEAD' || [204, 205, 304].includes(status)
+        ? null : result.response ?? null;
+      if (options.feedProbe && body?.byteLength > CONSTANTS.MAX_FEED_BYTES) throw new RangeError('Feed exceeds size limit');
+      const response = new Response(body, { status, statusText: statusText || '', headers });
+      const resolved = finalUrl || url;
+      if (!/^https?:\/\//i.test(resolved)) throw new TypeError('Invalid response URL');
+      Object.defineProperty(response, 'url', { value: resolved });
+      return response;
     }
+  }
 
-    // 解析响应头为对象（键名统一小写，避免 Location 大小写不匹配）
-    function parseHeaders(raw) {
-      const h = {};
-      raw.split(/\r?\n/).forEach((line) => {
-        const idx = line.indexOf(":");
-        if (idx > 0) {
-          const key = line.slice(0, idx).trim().toLowerCase();
-          const val = line.slice(idx + 1).trim();
-          if (key) {
-            h[key] = h[key] ? `${h[key]}, ${val}` : val;
-          }
-        }
-      });
-      return h;
+  function parseHeaders(raw) {
+    const headers = Object.create(null);
+    for (const line of raw.split(/\r?\n/)) {
+      const idx = line.indexOf(':');
+      if (idx <= 0) continue;
+      const key = line.slice(0, idx).trim().toLowerCase();
+      const value = line.slice(idx + 1).trim();
+      if (key) headers[key] = headers[key] ? `${headers[key]}, ${value}` : value;
     }
+    return headers;
   }
 
   // 启动RSS检测器
   if (!window.rssPlusDetectorInstance) {
-    window.rssPlusDetectorInstance = new RSSPlusDetector();
+    new RSSPlusDetector();
+    window.rssPlusDetectorInstance = true;
   }
 })();
